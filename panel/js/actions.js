@@ -1,22 +1,10 @@
 const actions = {
   tab: (el) => setTab(el.dataset.tab),
   'logs-refresh': () => renderLogs(),
-  'toggle-pages': () => {
-    const menu = $('#pages-menu'),
-      next = menu.hidden;
-    // Recalculer les droits à l'ouverture pour que Logs reflète la session courante.
-    if (currentUser) applyPermissions();
-    closeMenus();
-    menu.hidden = !next;
-    $('#pages-trigger').setAttribute('aria-expanded', String(next));
-  },
+  'toggle-pages': () => toggleMenu($('#pages-trigger')),
+  'toggle-file': () => toggleMenu($('#file-trigger')),
   'toggle-editor-pages': async () => {
-    const menu = $('#editor-pages-menu'),
-      next = menu.hidden;
-    closeMenus();
-    menu.hidden = !next;
-    $('#editor-pages-trigger').setAttribute('aria-expanded', String(next));
-    if (!next) return;
+    if (!toggleMenu($('#editor-pages-trigger'))) return;
     const target = $('#editor-pages-list');
     target.innerHTML = '<div class="editor-pages-loading">Chargement des pages…</div>';
     try {
@@ -39,41 +27,18 @@ const actions = {
   'editor-new': () => {
     $('#editor-pages-menu').hidden = true;
     $('#editor-pages-trigger').setAttribute('aria-expanded', 'false');
-    localStorage.removeItem(KEY.draft);
     load({});
-    setTab('edit');
     $('[data-p="meta.title"]')?.focus();
   },
-  'toggle-save-menu': () => {
-    const menu = $('#save-menu'),
-      next = menu.hidden;
-    closeMenus();
-    menu.hidden = !next;
-    $('#save-menu-trigger').setAttribute('aria-expanded', String(next));
-  },
-  'toggle-profile': () => {
-    const menu = $('#profile-menu'),
-      next = menu.hidden;
-    closeMenus();
-    menu.hidden = !next;
-    $('#profile-trigger').setAttribute('aria-expanded', String(next));
-  },
+  'toggle-profile': () => toggleMenu($('#profile-trigger')),
   'choose-avatar': () => $('#avatar-file').click(),
 
-  theme: () => {
-    applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-    refresh();
-  },
   device: (el) => {
     $('#device-frame').style.width = el.dataset.width;
     markActive(el);
   },
   'toggle-preview': () => setPreview($('#preview').hidden),
-  new: () => {
-    localStorage.removeItem(KEY.draft);
-    load({});
-  },
-  sample: () => load(SAMPLE),
+  sample: () => load(structuredClone(SAMPLE)),
   import: () => $('#file').click(),
   export: () => download((ev.slug || 'event') + '.json', json(ev)),
   'copy-entry': async () => {
@@ -86,24 +51,23 @@ const actions = {
     markActive(el);
     refresh();
   },
-  add: (el) => mutate(() => ev.sections.push(newSec(el.dataset.type))),
-  up: (el, i) => mutate(() => move(ev.sections, i, -1)),
-  down: (el, i) => mutate(() => move(ev.sections, i, 1)),
-  dup: (el, i) => mutate(() => ev.sections.splice(i + 1, 0, { ...ev.sections[i] })),
-  del: (el, i) => mutate(() => ev.sections.splice(i, 1)),
+  add: (el) => mutate(el, () => ev.sections.push(newSec(el.dataset.type))),
+  up: (el, i) => mutate(el, () => move(ev.sections, i, -1)),
+  down: (el, i) => mutate(el, () => move(ev.sections, i, 1)),
+  dup: (el, i) => mutate(el, () => ev.sections.splice(i + 1, 0, { ...ev.sections[i] })),
+  del: (el, i) => mutate(el, () => ev.sections.splice(i, 1)),
   publish,
-  'save-draft': saveDraft,
   'p-status': (el, i) => {
     list[i].status = el.dataset.value;
-    renderPortal();
+    markActive(el);
   },
   'p-up': (el, i) => {
     move(list, i, -1);
-    renderPortal();
+    renderPortal(el, i - 1);
   },
   'p-down': (el, i) => {
     move(list, i, 1);
-    renderPortal();
+    renderPortal(el, i + 1);
   },
   'p-del': async (el, i) => {
     if (
@@ -124,7 +88,7 @@ const actions = {
       if (draftResult.found && draftResult.config) {
         const saved = JSON.parse(draftResult.config);
         load({ ...saved, slug });
-        setTab('edit');
+        await setTab('edit');
         toast(
           'Brouillon chargé. Clique sur « Enregistrer » pour mettre à jour la page publique.',
           'ok',
@@ -150,11 +114,12 @@ const actions = {
         sections: [],
       });
       toast('Fiche ouverte comme nouvelle fiche : aucun ancien contenu détaillé associé.', '');
-      setTab('edit');
+      await setTab('edit');
       return;
     }
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const pageRoot = doc.querySelector('.page');
+    if (pageRoot) MRD.cleanEventCopy(pageRoot);
     if (!pageRoot) throw new Error('La fiche historique n’a pas de structure reconnue.');
     const title =
       doc.querySelector('.header h1')?.textContent?.trim().replace(/\s+/g, ' ') ||
@@ -163,11 +128,9 @@ const actions = {
     const date = doc.querySelector('.date-banner')?.textContent?.trim() || entry.date || '';
     const badge =
       doc.querySelector('.badge')?.textContent?.trim() || 'LSPD · Vespucci Police Station';
-    const divider =
-      doc.querySelector('.header-divider span')?.textContent?.trim() || '★ RÈGLEMENT ★';
+    const divider = doc.querySelector('.header-divider span')?.textContent?.trim() || 'Règlement';
     const legacySections = [...pageRoot.querySelectorAll(':scope > .section')].map((node) => ({
       type: 'html',
-      icon: node.querySelector('.section-title .icon')?.textContent?.trim() || '📄',
       title:
         node.querySelector('.section-title')?.textContent?.trim().replace(/\s+/g, ' ') ||
         'Contenu historique importé',
@@ -186,20 +149,19 @@ const actions = {
         date,
         badge,
         divider,
-        logo: '../public/Logo MRD V2.png',
+        logo: '../public/mrd.webp',
         fl: doc.querySelector('.footer-left')?.textContent?.trim() || '',
         fr: doc.querySelector('.footer-right')?.textContent?.trim() || 'LSPD · MRD',
       },
       card: {
         status: entry.status || 'soon',
-        icon: entry.icon || '✦',
         title: entry.title || title,
         desc: entry.desc || '',
         date: entry.date || '',
       },
       sections: legacySections,
     });
-    setTab('edit');
+    await setTab('edit');
     toast(
       'Fiche historique importée dans l’éditeur central. Les blocs HTML restent éditables en mode source.',
       'ok',
@@ -209,17 +171,22 @@ const actions = {
     await api.post('/portal', { list });
     toast('Événements enregistrés. Mise à jour dans environ une minute.', 'ok');
   },
+  'p-reorder': (el) => {
+    if (!canManageAccessUser(currentUser)) return;
+    const i = portalSettings.order.indexOf(el.dataset.categoryKey);
+    if (i < 0) return;
+    move(portalSettings.order, i, Number(el.dataset.delta));
+    renderPortal(el);
+  },
   'p-category-toggle': (el) => {
-    if (!canManagePortalCategories(currentUser))
-      return toast('Action réservée au CO et à l’ACO.', 'err');
+    if (!canManageAccessUser(currentUser)) return toast('Action réservée au CO et à l’ACO.', 'err');
     const key = el.dataset.categoryKey;
     if (!Object.hasOwn(portalSettings.visible, key)) return;
     portalSettings.visible[key] = !portalSettings.visible[key];
-    renderPortal();
+    renderPortal(el);
   },
-  'p-category-add': (el) => {
-    if (!canManagePortalCategories(currentUser))
-      return toast('Action réservée au CO et à l’ACO.', 'err');
+  'p-category-add': () => {
+    if (!canManageAccessUser(currentUser)) return toast('Action réservée au CO et à l’ACO.', 'err');
     const input = $('#p-category-name'),
       description = $('#p-category-description'),
       name = String(input?.value || '').trim();
@@ -263,8 +230,7 @@ const actions = {
     toast('Catégorie ajoutée · Pense à enregistrer', 'ok');
   },
   'p-category-delete': async (el) => {
-    if (!canManagePortalCategories(currentUser))
-      return toast('Action réservée au CO et à l’ACO.', 'err');
+    if (!canManageAccessUser(currentUser)) return toast('Action réservée au CO et à l’ACO.', 'err');
     const id = el.dataset.categoryKey,
       category = portalSettings.categories.find((c) => c.id === id);
     if (!category || id === 'events') return toast('Catégorie système protégée', 'err');
@@ -300,8 +266,7 @@ const actions = {
     }
   },
   'p-categories-save': async (el) => {
-    if (!canManagePortalCategories(currentUser))
-      return toast('Action réservée au CO et à l’ACO.', 'err');
+    if (!canManageAccessUser(currentUser)) return toast('Action réservée au CO et à l’ACO.', 'err');
     el.disabled = true;
     try {
       await api.post('/portal/settings', { settings: portalSettings });
@@ -324,7 +289,7 @@ const actions = {
     await api.post('/ping', {});
     toast('Serveur accessible.', 'ok');
   },
-  logout: () => signOut(true),
+  logout: () => signOut(),
   'user-disable': async (el) => {
     if (
       !(await confirmDialog('Ce compte ne pourra plus se connecter tant qu’il sera désactivé.', {
@@ -379,9 +344,12 @@ const actions = {
     );
     if (opening) {
       editor.hidden = false;
+      editor.querySelector('input:enabled')?.focus();
       $$('[data-action="toggle-accreditation-editor"]')
         .filter((button) => button.dataset.userId === id)
         .forEach((button) => button.setAttribute('aria-expanded', 'true'));
+    } else {
+      editor.closest('.accreditation-manager').querySelector('.accreditation-add').focus();
     }
   },
   'save-accreditations': async (el) => {

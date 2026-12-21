@@ -1,112 +1,175 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Panel MRD · Espace de gestion</title>
-<meta name="description" content="Espace de gestion de la Media Relations Division.">
-<meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; form-action 'self'; connect-src 'self' https://mrd-panel-test.biscuitytb2102.workers.dev">
-<link rel="icon" type="image/png" href="../public/Logo MRD V2.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Rajdhani:wght@500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Rajdhani:wght@500;600;700&display=swap"></noscript>
-<link rel="stylesheet" href="panel.css?v=20261102refine">
-</head>
-<body class="session-checking">
-<header class="topbar">
-  <a class="home-icon" href="../" target="_self" aria-label="Retour au portail public" title="Portail public">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
-  </a>
-  <div class="brand brand-wordmark" aria-label="Media Relations Division">
-    <div><strong>Media Relations</strong><span>DIVISION</span></div>
-  </div>
-  <div class="pages-dropdown">
-    <button class="pages-trigger" id="pages-trigger" type="button" data-action="toggle-pages" aria-expanded="false" aria-controls="pages-menu">Espaces <span id="active-page-label">Événement</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7 5 5 5-5"/></svg></button>
-    <nav class="pages-menu" id="pages-menu" hidden aria-label="Navigation principale">
-      <button class="nav-item" data-action="tab" data-tab="effectif">Division</button>
-      <button class="nav-item" data-action="tab" data-tab="publications">Publications</button>
-      <button class="nav-item active" data-action="tab" data-tab="edit">Événements</button>
-      <button class="nav-item" data-action="tab" data-tab="portal">Portail</button>
-      <button class="nav-item" data-action="tab" data-tab="access">Accès</button>
-      <button class="nav-item" data-action="tab" data-tab="logs" hidden>Logs</button>
-      
-    </nav>
-  </div>
-  <div class="topbar-actions">
-    <button class="btn ghost theme-toggle" id="theme-toggle" data-action="theme" aria-label="Changer de thème" title="Changer de thème"><svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.1A8.4 8.4 0 0 1 8.9 3.8 8.5 8.5 0 1 0 20.2 15.1Z"/></svg><span>Mode clair</span></button>
-    <button class="btn ghost hide-compact" data-editor-only data-action="download-page" hidden>Télécharger</button>
-    <div class="save-dropdown" id="save-actions" data-editor-only hidden>
-      <button class="btn primary save-main" id="publish" data-action="publish">Enregistrer & poster</button>
-      <button class="btn primary save-caret" id="save-menu-trigger" type="button" data-action="toggle-save-menu" hidden aria-label="Autres options d’enregistrement" aria-expanded="false" aria-controls="save-menu">▾</button>
-      <div class="save-menu" id="save-menu" hidden>
-        <button type="button" data-action="publish">Enregistrer et publier</button>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Panel MRD · Espace de gestion</title>
+    <meta name="description" content="Espace de gestion de la Media Relations Division." />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="object-src 'none'; base-uri 'none'; form-action 'self'; connect-src 'self' https://mrd-panel-test.biscuitytb2102.workers.dev"
+    />
+    <meta name="theme-color" content="#151d29" />
+    <link rel="icon" type="image/webp" href="../public/mrd.webp" />
+    <link
+      rel="preload"
+      href="../public/fonts/inter-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <script src="../public/ui.js?v=20261221"></script>
+    <link rel="stylesheet" href="../public/base.css?v=20261221" />
+    <link rel="stylesheet" href="panel.css?v=20261221" />
+  </head>
+  <body class="session-checking">
+    <a class="skip" href="#workspace">Accéder au contenu</a>
+    <header class="site-bar">
+      <div class="bar-inner">
+        <a class="wordmark" href="../" title="Retour au portail public">
+          <img src="../public/mrd.webp" alt="" width="40" height="40" />
+          <span
+            ><b>MRD</b><small>Administration</small
+            ><span class="sr-only">Retour au portail public</span></span
+          >
+        </a>
+        <div class="pages-dropdown" hidden>
+          <button
+            class="pages-trigger"
+            id="pages-trigger"
+            type="button"
+            data-action="toggle-pages"
+            aria-expanded="false"
+            aria-controls="pages-menu"
+          >
+            <span id="active-page-label">Événements</span
+            ><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7 5 5 5-5" /></svg>
+          </button>
+          <nav class="pages-menu" id="pages-menu" hidden aria-label="Navigation principale">
+            <button data-action="tab" data-tab="effectif">Division</button>
+            <button data-action="tab" data-tab="publications">Publications</button>
+            <button data-action="tab" data-tab="edit">Événements</button>
+            <button data-action="tab" data-tab="portal">Portail</button>
+            <button data-action="tab" data-tab="access" hidden>Accès</button>
+            <button data-action="tab" data-tab="logs" hidden>Journal</button>
+          </nav>
+        </div>
+        <div class="topbar-actions">
+          <button class="round-btn" id="theme-toggle" aria-label="Changer de thème"></button>
+          <div class="profile-dropdown" hidden>
+            <button
+              class="round-btn profile-trigger"
+              id="profile-trigger"
+              type="button"
+              data-action="toggle-profile"
+              aria-label="Ouvrir le menu du profil"
+              aria-expanded="false"
+              aria-controls="profile-menu"
+            >
+              <img id="profile-avatar" alt="" hidden />
+              <svg id="profile-avatar-placeholder" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0" />
+              </svg>
+            </button>
+            <div class="profile-menu" id="profile-menu" hidden>
+              <div class="profile-menu-heading">
+                <strong id="profile-menu-name">Mon compte</strong
+                ><small id="profile-menu-grade">Session sécurisée</small>
+              </div>
+              <button type="button" data-action="tab" data-tab="profile">Mon compte</button>
+              <button type="button" class="profile-logout" data-action="logout">
+                Se déconnecter
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
-    </div>
-    <div class="profile-dropdown">
-      <button class="profile-trigger" id="profile-trigger" type="button" data-action="toggle-profile" aria-label="Ouvrir le menu du profil" aria-expanded="false" aria-controls="profile-menu">
-        <img id="profile-avatar" alt="" hidden>
-        <svg id="profile-avatar-placeholder" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0"/></svg>
-      </button>
-      <div class="profile-menu" id="profile-menu" hidden>
-        <div class="profile-menu-heading"><strong id="profile-menu-name">Mon compte</strong><small id="profile-menu-grade">Session sécurisée</small></div>
-        <button type="button" data-action="tab" data-tab="profile">Mon compte</button>
-        <button type="button" class="profile-logout" data-action="logout">Se déconnecter</button>
+    </header>
+    <main id="workspace" tabindex="-1">
+      <div class="layout" hidden>
+        <div class="workspace">
+          <div class="panel" id="edit" hidden></div>
+          <div class="panel" id="portal" hidden></div>
+          <div class="panel" id="publications" hidden></div>
+          <div class="panel" id="logs" hidden></div>
+          <div class="panel" id="access" hidden></div>
+          <div class="panel" id="effectif" hidden></div>
+          <div class="panel" id="profile" hidden></div>
+        </div>
+        <aside class="preview" id="preview" aria-label="Aperçu de l’événement" hidden>
+          <div class="preview-bar">
+            <div class="seg" role="group" aria-label="Taille de l’aperçu">
+              <button class="active" data-action="device" data-width="100%" aria-pressed="true">
+                Bureau
+              </button>
+              <button data-action="device" data-width="390px" aria-pressed="false">Mobile</button>
+            </div>
+            <span class="url" id="url"></span>
+            <button
+              class="icon"
+              type="button"
+              data-action="toggle-preview"
+              aria-label="Fermer l’aperçu"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            </button>
+          </div>
+          <div class="device" id="device-frame">
+            <iframe id="pv" sandbox="allow-scripts" title="Aperçu de la page"></iframe>
+          </div>
+        </aside>
       </div>
-    </div>
-  </div>
-</header>
-
-<main class="layout">
-  <div class="workspace">
-    <div class="panel" id="edit"></div>
-    <div class="panel" id="portal" hidden></div><div class="panel" id="publications" hidden></div><div class="panel" id="logs" hidden></div>
-    <div class="panel" id="access" hidden></div>
-    <div class="panel" id="effectif" hidden></div>
-    <div class="panel" id="profile" hidden></div>
-    
-  </div>
-  <aside class="preview" id="preview" hidden>
-    <div class="preview-bar">
-      <div class="seg">
-        <button class="active" data-action="device" data-width="100%">Bureau</button>
-        <button data-action="device" data-width="390px">Mobile</button>
+      <dialog id="mobile-preview" aria-label="Aperçu de l’événement"></dialog>
+      <div class="login-screen" id="login-screen">
+        <form class="login-card" id="login-form" novalidate>
+          <div class="eyebrow">Media Relations Division</div>
+          <h1>Connexion</h1>
+          <p>Utilise ton compte MRD pour accéder à ton espace de gestion.</p>
+          <div class="field">
+            <label for="login-user">Identifiant</label
+            ><input
+              id="login-user"
+              name="username"
+              autocomplete="username"
+              autocapitalize="none"
+              spellcheck="false"
+              required
+              maxlength="64"
+            />
+          </div>
+          <div class="field">
+            <label for="login-pass">Mot de passe</label
+            ><input
+              id="login-pass"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+              minlength="8"
+            />
+          </div>
+          <button class="btn primary" type="submit" id="login-submit">Se connecter</button>
+          <div class="login-error" id="login-error" role="status"></div>
+        </form>
       </div>
-      <span class="url" id="url"></span>
-    </div>
-    <div class="stage">
-      <div class="device" id="device-frame"><iframe id="pv" sandbox="allow-scripts" title="Aperçu de la page"></iframe></div>
-    </div>
-  </aside>
-</main>
-
-<div class="toasts" id="toasts"></div>
-<div class="login-screen" id="login-screen">
-  <form class="login-card" id="login-form">
-    <div class="login-brand"><img src="../public/Logo MRD V2.png" alt="MRD" loading="lazy" decoding="async" fetchpriority="low"><div><strong>MRD WORKSPACE</strong><small>MEDIA RELATIONS DIVISION</small></div></div>
-    <h1>Connexion sécurisée</h1>
-    <p>Connecte-toi avec le compte MRD qui t’a été attribué. Les droits disponibles dépendent de ton grade.</p>
-    <div class="field"><label for="login-user">Identifiant</label><input id="login-user" name="username" autocomplete="username" required maxlength="64"></div>
-    <div class="field"><label for="login-pass">Mot de passe</label><input id="login-pass" name="password" type="password" autocomplete="current-password" required minlength="8"></div>
-    <button class="btn primary" type="submit" id="login-submit">Se connecter</button>
-    <div class="login-error" id="login-error" role="status"></div>
-  </form>
-</div>
-<input type="file" id="file" name="event-json" accept=".json" hidden>
-<input type="file" id="publication-file" accept="application/pdf,image/png,image/jpeg,image/webp" hidden><input type="file" id="avatar-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
-<script defer src="generator.js?v=20261018h"></script>
-<script defer src="js/core.js?v=20261029c"></script>
-<script defer src="js/editor-model.js?v=20261029c"></script>
-<script defer src="js/avatars.js?v=20261029c"></script>
-<script defer src="js/publications.js?v=20261029c"></script>
-<script defer src="js/portal.js?v=20261029c"></script>
-<script defer src="js/logs-access.js?v=20261102refine"></script>
-<script defer src="js/profile.js?v=20261029c"></script>
-<script defer src="js/preview.js?v=20261029c"></script>
-<script defer src="js/editor.js?v=20261102a"></script>
-<script defer src="js/actions.js?v=20261102a"></script>
-<script defer src="js/auth.js?v=20261029c"></script>
-<script defer src="js/workspace.js?v=20261029c"></script>
-</body>
+    </main>
+    <div class="toasts" id="toasts"></div>
+    <input type="file" id="file" name="event-json" accept=".json" hidden />
+    <input type="file" id="avatar-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+    <script defer src="generator.js?v=20261221"></script>
+    <script defer src="js/core.js?v=20261221"></script>
+    <script defer src="js/editor-model.js?v=20261221"></script>
+    <script defer src="js/avatars.js?v=20261221"></script>
+    <script defer src="js/publications.js?v=20261221"></script>
+    <script defer src="js/portal.js?v=20261221"></script>
+    <script defer src="js/logs-access.js?v=20261221"></script>
+    <script defer src="js/profile.js?v=20261221"></script>
+    <script defer src="js/editor-view.js?v=20261221"></script>
+    <script defer src="js/preview.js?v=20261221"></script>
+    <script defer src="js/editor.js?v=20261221"></script>
+    <script defer src="js/actions.js?v=20261221"></script>
+    <script defer src="js/auth.js?v=20261221"></script>
+    <script defer src="js/workspace.js?v=20261221"></script>
+  </body>
 </html>

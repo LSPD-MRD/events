@@ -6,7 +6,7 @@ let ws = { roster: {}, calendar: [], tasks: [] },
 const WS_SECTION_KEY = 'mrd-division-section-v1';
 const WS_CALENDAR_MONTH_KEY = 'mrd-effectif-calendar-month';
 let wsSection = (() => {
-  const saved = localStorage.getItem(WS_SECTION_KEY);
+  const saved = MRD.read(WS_SECTION_KEY);
   return ['home', 'calendar', 'tasks'].includes(saved) ? saved : 'home';
 })();
 const wsGrades = [
@@ -34,8 +34,7 @@ const wsDate = (v) =>
         year: 'numeric',
       })
     : '—';
-const wsToday = () => new Date().toISOString().slice(0, 10);
-const wsOwner = () => currentUser?.role === 'owner' && currentUser?.grade === 'Commanding Officer';
+const wsToday = () => wsCalendarISO(new Date());
 const wsAvatar = (u) =>
   '<span class="avatar-stack ws-avatar-stack"><span class="ws-avatar ws-avatar-fallback avatar-fallback">' +
   esc(wsName(u).charAt(0).toUpperCase()) +
@@ -52,7 +51,9 @@ async function saveWorkspace(payload) {
   return result;
 }
 async function loadWorkspace() {
+  const session = currentUser;
   const d = await api.post('/workspace/get', {});
+  if (!session || session !== currentUser) return;
   wsUpdatedAt = Number(d.workspaceUpdatedAt || 0);
   ws = d.workspace || { roster: {}, calendar: [], tasks: [] };
   wsMembers = d.members || [];
@@ -68,11 +69,10 @@ async function loadWorkspace() {
 }
 function renderWorkspace() {
   const root = $('#effectif');
+  $('#ws-event-details')?.close();
   if (!root) return;
   const icons = {
     home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 10 8.5-7 8.5 7v9.5a1 1 0 0 1-1 1h-5.2v-6.3h-4.6v6.3H4.5a1 1 0 0 1-1-1z"/></svg>',
-    roster:
-      '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.8M17 14a4.8 4.8 0 0 1 3.5 4.6"/></svg>',
     calendar:
       '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="3"/><path d="M7.5 3v4M16.5 3v4M4 9.5h16M8 13h2m4 0h2M8 16.5h2"/></svg>',
     tasks:
@@ -81,10 +81,10 @@ function renderWorkspace() {
   const tabs = [
     ['home', 'Accueil'],
     ['calendar', 'Calendrier'],
-    ['tasks', 'To-do list'],
+    ['tasks', 'Tâches'],
   ];
   root.innerHTML =
-    '<section class="page-intro ws-intro"><div><div class="eyebrow">MRD WORKSPACE</div><h1>Division</h1></div></section><nav class="ws-tabs" aria-label="Navigation de l’effectif">' +
+    '<section class="page-intro ws-intro"><h1>Division</h1></section><nav class="ws-tabs" aria-label="Navigation de l’effectif">' +
     tabs
       .map(
         ([id, label]) =>
@@ -111,17 +111,19 @@ function renderWorkspace() {
   if (wsSection === 'home') c.innerHTML = renderWsHome();
   if (wsSection === 'calendar') c.innerHTML = renderWsCalendar();
   if (wsSection === 'tasks') c.innerHTML = renderWsTasks();
-  initMrdDatePickers(c);
+
   hydrateAvatars(root);
 }
+const isMyTask = (task) => !task.assignedTo || Number(task.assignedTo) === Number(currentUser.id);
 function renderWsHome() {
   const today = wsToday(),
-    upcoming = [...ws.calendar]
-      .filter((e) => e.date >= today)
+    remaining = ws.calendar.filter((e) => e.date >= today),
+    upcoming = remaining
       .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))
       .slice(0, 3);
-  const myProgress = (t) => t.progress?.[String(currentUser?.id)] || { status: 'todo', report: '' };
-  const activeTasks = [...ws.tasks]
+  const myProgress = (t) => t.progress?.[String(currentUser.id)] || { status: 'todo', report: '' };
+  const myTasks = ws.tasks.filter(isMyTask);
+  const activeTasks = myTasks
     .filter((t) => myProgress(t).status !== 'done')
     .sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999'))
     .slice(0, 3);
@@ -135,9 +137,9 @@ function renderWsHome() {
     '<div class="ws-stat-grid ws-home-stats"><article class="ws-stat"><span>Membres actifs</span><strong>' +
     wsMembers.length +
     '</strong></article><article class="ws-stat"><span>Rendez-vous à venir</span><strong>' +
-    ws.calendar.filter((e) => e.date >= today).length +
+    remaining.length +
     '</strong></article><article class="ws-stat"><span>Mes tâches en cours</span><strong>' +
-    ws.tasks.filter((t) => myProgress(t).status === 'doing').length +
+    myTasks.filter((t) => myProgress(t).status === 'doing').length +
     '</strong></article></div>';
   const eventRows = upcoming.length
     ? upcoming
@@ -170,7 +172,7 @@ function renderWsHome() {
           return (
             '<div class="ws-home-row ws-home-task"><span class="ws-home-task-icon ' +
             (p.status === 'doing' ? 'is-doing' : '') +
-            '"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span><span class="ws-home-row-copy"><strong>' +
+            '" aria-hidden="true"></span><span class="ws-home-row-copy"><strong>' +
             esc(t.title) +
             '</strong><small>' +
             label +
@@ -185,13 +187,14 @@ function renderWsHome() {
     : '<p class="ws-home-empty">Aucune tâche en attente. Tout est à jour.</p>';
   return (
     stats +
-    '<div class="ws-home-grid"><section class="ws-home-card"><header class="ws-home-card-head"><div><span class="ws-home-kicker">AGENDA</span><h2>Prochains rendez-vous</h2></div><button type="button" class="ws-home-link" data-ws-tab="calendar">Tout voir <span aria-hidden="true">↗</span></button></header><div class="ws-home-rows">' +
+    '<div class="ws-home-grid"><section class="ws-home-card"><header class="ws-home-card-head"><div><span class="ws-home-kicker">AGENDA</span><h2>Prochains rendez-vous</h2></div><button type="button" class="ws-home-link" data-ws-tab="calendar">Tout voir</button></header><div class="ws-home-rows">' +
     eventRows +
-    '</div></section><section class="ws-home-card"><header class="ws-home-card-head"><div><span class="ws-home-kicker">À SUIVRE</span><h2>Mes tâches</h2></div><button type="button" class="ws-home-link" data-ws-tab="tasks">Tout voir <span aria-hidden="true">↗</span></button></header><div class="ws-home-rows">' +
+    '</div></section><section class="ws-home-card"><header class="ws-home-card-head"><div><span class="ws-home-kicker">À SUIVRE</span><h2>Mes tâches</h2></div><button type="button" class="ws-home-link" data-ws-tab="tasks">Tout voir</button></header><div class="ws-home-rows">' +
     taskRows +
     '</div></section></div><section class="ws-home-org-widget"><header class="ws-home-card-head"><div><span class="ws-home-kicker">STRUCTURE DE LA DIVISION</span><h2>Organigramme - Chaîne de commandement</h2></div><span class="ws-home-org-count">' +
     wsMembers.length +
-    ' membres</span></header>' +
+    (wsMembers.length === 1 ? ' membre' : ' membres') +
+    '</span></header>' +
     renderWsRoster() +
     '</section>'
   );
@@ -203,62 +206,35 @@ function renderWsRoster() {
       Number(ws.roster?.[a.id]?.order ?? 9999) - Number(ws.roster?.[b.id]?.order ?? 9999) ||
       wsName(a).localeCompare(wsName(b), 'fr'),
   );
-  const stats =
-    '<div class="ws-stat-grid"><article class="ws-stat"><span>Effectif actif</span><strong>' +
-    wsMembers.length +
-    '</strong><small>Membres enregistrés</small></article><article class="ws-stat"><span>À venir</span><strong>' +
-    ws.calendar.filter((e) => e.date >= wsToday()).length +
-    '</strong><small>Rendez-vous planifiés</small></article><article class="ws-stat"><span>Tâches</span><strong>' +
-    ws.tasks.filter((t) => Object.values(t.progress || {}).some((x) => x.status === 'doing'))
-      .length +
-    '</strong><small>En cours</small></article></div>';
   const tiers = wsGrades
     .map((grade, i) => {
       const people = ordered.filter((u) => u.grade === grade);
-      const columnCount = people.length <= 1 ? 1 : people.length <= 3 ? 3 : 5;
-      const memberColumns = people.map((_, index) => {
-        if (people.length === 1) return 1;
-        if (people.length === 2) return index === 0 ? 1 : 3;
-        if (people.length === 3) return index + 1;
-        const center = (columnCount + 1) / 2;
-        if (people.length > 5) {
-          return [center, center - 1, center + 1, center - 2, center + 2][index % 5];
-        }
-        if (people.length % 2 === 0) {
-          const offset = Math.floor(index / 2);
-          return index % 2 === 0 ? center - 1 - offset : center + 1 + offset;
-        }
-        const offset = Math.ceil(index / 2);
-        return index === 0 ? center : index % 2 === 1 ? center - offset : center + offset;
-      });
       const members = people
-        .map((u, memberIndex) => {
+        .map((u) => {
           const m = ws.roster?.[u.id] || {};
           const dates =
             m.arrivalDate || m.promotionDate
               ? '<div class="ws-member-tags">' +
                 (m.arrivalDate
-                  ? '<span class="ws-member-tag"><span class="ws-tag-icon">↗</span><span><small>ARRIVÉE</small><strong>' +
+                  ? '<span class="ws-member-tag"><span><small>ARRIVÉE</small><strong>' +
                     esc(wsDate(m.arrivalDate)) +
                     '</strong></span></span>'
                   : '') +
                 (m.promotionDate
-                  ? '<span class="ws-member-tag promotion"><span class="ws-tag-icon">✦</span><span><small>PROMOTION</small><strong>' +
+                  ? '<span class="ws-member-tag promotion"><span><small>PROMOTION</small><strong>' +
                     esc(wsDate(m.promotionDate)) +
                     '</strong></span></span>'
                   : '') +
                 '</div>'
               : '';
           const note = m.publicNotes
-            ? '<div class="ws-member-note"><span class="ws-member-note-label">Note de service</span><p>' +
+            ? '<div class="ws-member-note"><small>Note de service</small><p>' +
               esc(m.publicNotes) +
               '</p></div>'
             : '';
           return (
             '<article class="ws-member-card" data-grade="' +
             i +
-            '" style="grid-column:' +
-            memberColumns[memberIndex] +
             '"><div class="ws-member-top">' +
             wsAvatar(u) +
             '<div class="ws-member-identity"><strong>' +
@@ -277,7 +253,9 @@ function renderWsRoster() {
               : '') +
             dates +
             (wsPerm.roster
-              ? '<details class="ws-edit-details"><summary>Gérer la fiche</summary><form class="ws-roster-form" data-id="' +
+              ? '<details class="ws-edit-details"><summary>Gérer la fiche<span class="sr-only"> de ' +
+                esc(wsName(u)) +
+                '</span></summary><form novalidate class="ws-roster-form" data-id="' +
                 u.id +
                 '"><div class="ws-form-grid"><label>Prénom affiché<input name="first" maxlength="40" value="' +
                 esc(u.displayFirstName || '') +
@@ -311,13 +289,8 @@ function renderWsRoster() {
         wsShort[grade] +
         ' <i></i> ' +
         people.length +
-        ' membre(s)</small></div><span class="ws-tier-rail" aria-hidden="true"></span></div><div class="ws-tier-members ' +
-        (people.length > 1 ? 'has-multiple' : 'single-member') +
-        '" style="--ws-columns:' +
-        columnCount +
-        ';--ws-connector-inset:' +
-        100 / (2 * columnCount) +
-        '%">' +
+        (people.length === 1 ? ' membre' : ' membres') +
+        '</small></div></div><div class="ws-tier-members">' +
         (members || '<div class="ws-empty-grade">Aucun membre à ce grade pour le moment.</div>') +
         '</div></section>'
       );
@@ -330,7 +303,7 @@ function renderWsRoster() {
   );
 }
 let wsCalendarMonth = (() => {
-  const saved = localStorage.getItem(WS_CALENDAR_MONTH_KEY);
+  const saved = MRD.read(WS_CALENDAR_MONTH_KEY);
   const d = /^\d{4}-\d{2}$/.test(saved || '') ? new Date(saved + '-01T12:00:00') : new Date();
   d.setDate(1);
   d.setHours(12, 0, 0, 0);
@@ -360,7 +333,11 @@ function wsCalendarSetMonth(delta) {
     );
   }
   wsCalendarMonth.setDate(1);
-  localStorage.setItem(WS_CALENDAR_MONTH_KEY, wsCalendarISO(wsCalendarMonth).slice(0, 7));
+  MRD.remember(WS_CALENDAR_MONTH_KEY, wsCalendarISO(wsCalendarMonth).slice(0, 7));
+}
+function participantCount(signups) {
+  const count = Array.isArray(signups) ? signups.length : 0;
+  return count + (count === 1 ? ' participant' : ' participants');
 }
 function wsEventParticipants(event) {
   const signups = Array.isArray(event.signups) ? event.signups : [];
@@ -374,6 +351,7 @@ function wsEventParticipants(event) {
     .join('');
 }
 function renderWsCalendar() {
+  const today = wsToday();
   const events = [...ws.calendar].sort((a, b) =>
     (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')),
   );
@@ -383,8 +361,9 @@ function renderWsCalendar() {
     daysInMonth = new Date(year, month + 1, 0, 12).getDate(),
     offset = (first.getDay() + 6) % 7,
     total = Math.ceil((offset + daysInMonth) / 7) * 7;
+  const monthEvents = events.filter((e) => e.date.startsWith(wsCalendarISO(first).slice(0, 7)));
   const byDate = new Map();
-  events.forEach((event) => {
+  monthEvents.forEach((event) => {
     if (!byDate.has(event.date)) byDate.set(event.date, []);
     byDate.get(event.date).push(event);
   });
@@ -404,9 +383,9 @@ function renderWsCalendar() {
         return (
           '<button type="button" class="ws-month-event" data-ws-action="view-event" data-id="' +
           esc(event.id) +
-          '" aria-label="Voir les détails de ' +
-          esc(event.title) +
-          '"><span class="ws-month-event-time">' +
+          '"><span class="sr-only">' +
+          esc(wsDate(iso)) +
+          ' </span><span class="ws-month-event-time">' +
           esc(event.time || '—') +
           '</span><strong>' +
           esc(event.title) +
@@ -414,17 +393,18 @@ function renderWsCalendar() {
           (event.location
             ? '<span class="ws-month-event-location">' + esc(event.location) + '</span>'
             : '') +
-          '<span class="ws-month-event-bottom"><span class="ws-month-event-avatars">' +
+          '<span class="ws-month-event-bottom"><span class="ws-month-event-avatars" aria-hidden="true">' +
           wsEventParticipants(event) +
-          '</span><span class="ws-month-event-count">♙ ' +
+          '</span><span class="ws-month-event-count">' +
           signups.length +
+          '<span class="sr-only"> participants</span>' +
           '</span></span></button>'
         );
       })
       .join('');
     return (
       '<section class="ws-month-day ' +
-      (iso === wsToday() ? 'is-today' : '') +
+      (iso === today ? 'is-today' : '') +
       (items.length ? ' has-events' : '') +
       '"><header><span>' +
       day +
@@ -439,6 +419,16 @@ function renderWsCalendar() {
     const d = new Date(e.date + 'T12:00:00');
     return d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
   };
+  const agenda =
+    monthEvents
+      .map((event) => {
+        const d = new Date(event.date + 'T12:00:00');
+        return `<button type="button" class="ws-home-row" data-ws-action="view-event" data-id="${esc(event.id)}">
+     <span class="ws-home-date"><strong>${d.getDate()}</strong><small>${d.toLocaleDateString('fr-FR', { weekday: 'short' })}</small></span>
+     <span class="ws-home-row-copy"><strong>${esc(event.title)}</strong><small>${esc(event.time || 'Heure à préciser')}${event.location ? ' · ' + esc(event.location) : ''}</small></span>
+     ${icon('next')}</button>`;
+      })
+      .join('') || '<p class="ws-home-empty">Aucun rendez-vous ce mois-ci.</p>';
   const dropdown = events.length
     ? events
         .map(
@@ -450,8 +440,8 @@ function renderWsCalendar() {
             ' · ' +
             esc(event.time || 'Heure à préciser') +
             ' · ' +
-            (Array.isArray(event.signups) ? event.signups.length : 0) +
-            ' inscrit(s)</small></div><button type="button" class="btn" data-ws-action="view-event" data-id="' +
+            participantCount(event.signups) +
+            '</small></div><button type="button" class="btn" data-ws-action="view-event" data-id="' +
             esc(event.id) +
             '">Détails</button></div>',
         )
@@ -460,21 +450,22 @@ function renderWsCalendar() {
   return (
     '<div class="ws-section-heading"><div><h2>Calendrier de la division</h2></div>' +
     (wsPerm.calendar
-      ? '<button class="btn primary" data-ws-action="new-event">＋ Nouvel événement</button>'
+      ? '<button class="btn primary" data-ws-action="new-event">Nouvel événement</button>'
       : '') +
     '</div>' +
-    (wsPerm.calendar ? wsEventForm() : '') +
-    '<section class="ws-month-calendar"><div class="ws-month-toolbar"><div class="ws-month-heading"><strong>' +
+    '<section class="ws-month-calendar"><div class="ws-month-toolbar"><div class="ws-month-heading" aria-live="polite"><strong>' +
     esc(wsCalendarMonthLabel(wsCalendarMonth)) +
     '</strong><span>' +
-    events.filter((e) => e.date.startsWith(wsCalendarISO(first).slice(0, 7))).length +
-    ' rendez-vous</span></div><div class="ws-month-controls"><button type="button" class="btn" data-ws-action="month-prev" aria-label="Mois précédent">‹</button><button type="button" class="btn" data-ws-action="month-today">Aujourd’hui</button><button type="button" class="btn" data-ws-action="month-next" aria-label="Mois suivant">›</button></div></div><div class="ws-month-grid" role="grid" aria-label="Calendrier mensuel"><div class="ws-month-weekdays">' +
+    monthEvents.length +
+    ' rendez-vous</span></div><div class="ws-month-controls"><button type="button" class="btn" data-ws-action="month-prev" aria-label="Mois précédent">‹</button><button type="button" class="btn" data-ws-action="month-today">Aujourd’hui</button><button type="button" class="btn" data-ws-action="month-next" aria-label="Mois suivant">›</button></div></div><div class="ws-month-grid" role="group" aria-label="Calendrier mensuel"><div class="ws-month-weekdays">' +
     weekdays +
     '</div><div class="ws-month-days">' +
     cells +
-    '</div></div><div class="ws-month-footer"><span><i></i> Aujourd’hui</span><span>Clique sur un rendez-vous pour consulter les détails et les participants</span></div></section><details class="ws-calendar-dropdown"><summary><span>Liste des rendez-vous</span><small>' +
+    '</div></div><div class="ws-agenda">' +
+    agenda +
+    '</div><div class="ws-month-footer"><span><i></i> Aujourd’hui</span><span>Clique sur un rendez-vous pour consulter les détails et les participants</span></div></section><details class="ws-calendar-dropdown"><summary><span>Liste des rendez-vous</span><small>' +
     events.length +
-    ' rendez-vous</small><span class="ws-calendar-dropdown-chevron" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6.5 9 5.5 5.5L17.5 9"/></svg></span></summary><div class="ws-calendar-menu">' +
+    ' rendez-vous</small></summary><div class="ws-calendar-menu">' +
     dropdown +
     '</div></details>'
   );
@@ -504,9 +495,11 @@ function wsEventDetailsMarkup(event) {
     })
     .join('');
   return (
-    '<div class="ws-event-modal-backdrop" data-ws-action="close-event-details" id="ws-event-details"><section class="ws-event-modal" role="dialog" aria-modal="true" aria-labelledby="ws-event-modal-title" data-ws-modal-content><header class="ws-event-modal-head"><div><span class="ws-event-modal-kicker">RENDEZ-VOUS MRD</span><h2 id="ws-event-modal-title">' +
+    '<dialog id="ws-event-details" class="ws-event-modal" aria-labelledby="ws-event-modal-title"><header class="ws-event-modal-head"><div><span class="ws-event-modal-kicker">RENDEZ-VOUS MRD</span><h2 id="ws-event-modal-title">' +
     esc(event.title) +
-    '</h2></div><button type="button" class="ws-icon-button" data-ws-action="close-event-details" aria-label="Fermer">×</button></header><div class="ws-event-modal-body"><div class="ws-event-modal-status ' +
+    '</h2></div><button type="button" class="ws-icon-button" data-ws-action="close-event-details" aria-label="Fermer">' +
+    icon('close') +
+    '</button></header><div class="ws-event-modal-body"><div class="ws-event-modal-status ' +
     (status === 'À venir' ? 'upcoming' : '') +
     '">' +
     status.toUpperCase() +
@@ -519,12 +512,12 @@ function wsEventDetailsMarkup(event) {
     '</strong></div></div><section class="ws-event-modal-section"><h3>Description</h3><p class="ws-event-modal-description">' +
     esc(event.description || 'Aucune description renseignée.') +
     '</p></section><section class="ws-event-modal-section"><div class="ws-event-modal-section-head"><h3>Participants</h3><span>' +
-    signups.length +
-    ' inscrit(s)</span></div><div class="ws-event-people">' +
+    participantCount(signups) +
+    '</span></div><div class="ws-event-people">' +
     (people || '<p class="ws-event-no-people">Aucun participant inscrit pour le moment.</p>') +
     '</div></section>' +
     (mine
-      ? '<details class="ws-report" open><summary>Mes notes & travail rendu</summary><form class="ws-report-form" data-id="' +
+      ? '<details class="ws-report" open><summary>Mes notes et mon compte rendu</summary><form novalidate class="ws-report-form" data-id="' +
         esc(event.id) +
         '"><label>Notes personnelles<textarea name="notes" rows="2" maxlength="1200">' +
         esc(mine.notes || '') +
@@ -539,7 +532,7 @@ function wsEventDetailsMarkup(event) {
         '">Se désinscrire</button>'
       : '<button class="btn primary" data-ws-action="join" data-id="' +
         esc(event.id) +
-        '">＋ M’inscrire</button>') +
+        '">M’inscrire</button>') +
     (wsPerm.calendar
       ? '<button class="btn" data-ws-action="edit-event" data-id="' +
         esc(event.id) +
@@ -547,7 +540,7 @@ function wsEventDetailsMarkup(event) {
         esc(event.id) +
         '">Supprimer</button>'
       : '') +
-    '</footer></section></div>'
+    '</footer></dialog>'
   );
 }
 function openWsEventDetails(id) {
@@ -555,14 +548,20 @@ function openWsEventDetails(id) {
   if (!event) return;
   $('#ws-event-details')?.remove();
   $('#ws-content')?.insertAdjacentHTML('beforeend', wsEventDetailsMarkup(event));
+  const dialog = $('#ws-event-details');
+  hydrateAvatars(dialog);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  dialog.showModal();
 }
 function wsEventForm(event) {
   return (
-    '<form class="ws-editor-form" id="ws-event-form" data-id="' +
+    '<form novalidate class="ws-editor-form" id="ws-event-form" data-id="' +
     esc(event?.id || '') +
     '" hidden><div class="ws-form-top"><h3>' +
     (event ? 'Modifier l’événement' : 'Programmer un événement') +
-    '</h3><button type="button" class="ws-icon-button" data-ws-action="cancel-form">×</button></div><div class="ws-form-grid"><label>Intitulé<input name="title" required maxlength="120" value="' +
+    '</h3><button type="button" class="ws-icon-button" data-ws-action="cancel-form" aria-label="Fermer le formulaire">' +
+    icon('close') +
+    '</button></div><div class="ws-form-grid"><label>Intitulé<input name="title" required maxlength="120" value="' +
     esc(event?.title || '') +
     '"></label><label>Date<input name="date" type="date" required value="' +
     esc(event?.date || wsToday()) +
@@ -580,34 +579,34 @@ function renderWsTasks() {
     (a.dueDate || '9999').localeCompare(b.dueDate || '9999'),
   );
   const mine = (t) => t.progress?.[String(currentUser.id)] || { status: 'todo', report: '' },
-    done = tasks.filter((t) => mine(t).status === 'done').length;
+    myTasks = tasks.filter(isMyTask),
+    done = myTasks.filter((t) => mine(t).status === 'done').length;
   return (
-    '<div class="ws-section-heading"><div><span class="ws-kicker">SUIVI OPÉRATIONNEL</span><h2>To-do list</h2><p>Consignes, responsables et comptes rendus de travail de la MRD.</p></div>' +
+    '<div class="ws-section-heading"><div><span class="ws-kicker">SUIVI OPÉRATIONNEL</span><h2>Tâches</h2><p>Consignes, responsables et comptes rendus de travail de la MRD.</p></div>' +
     (wsPerm.tasks
-      ? '<button class="btn primary" data-ws-action="new-task">＋ Nouvelle tâche</button>'
+      ? '<button class="btn primary" data-ws-action="new-task">Nouvelle tâche</button>'
       : '') +
     '</div><div class="ws-task-progress"><div><span>Ma progression</span><strong>' +
     done +
     ' / ' +
-    tasks.length +
-    ' terminée(s)</strong></div><div class="ws-progress-track"><span style="width:' +
-    (tasks.length ? Math.round((done / tasks.length) * 100) : 0) +
+    myTasks.length +
+    (done === 1 ? ' terminée' : ' terminées') +
+    '</strong></div><div class="ws-progress-track"><span style="width:' +
+    (myTasks.length ? Math.round((done / myTasks.length) * 100) : 0) +
     '%"></span></div></div>' +
-    (wsPerm.tasks ? wsTaskForm() : '') +
     '<div class="ws-task-list">' +
     (tasks.length
       ? tasks
           .map((t) => {
             const prog = mine(t),
               assigned = t.assignedTo ? wsMember(t.assignedTo) : null,
-              canUpdate =
-                !t.assignedTo || Number(t.assignedTo) === Number(currentUser.id) || wsPerm.tasks,
+              canUpdate = isMyTask(t) || wsPerm.tasks,
               labels = { todo: 'À faire', doing: 'En cours', done: 'Terminée' };
             return (
               '<article class="ws-task-card status-' +
               esc(prog.status) +
               '"><div class="ws-task-check">' +
-              (prog.status === 'done' ? '✓' : prog.status === 'doing' ? '↻' : '·') +
+              (prog.status === 'done' ? icon('check') : '') +
               '</div><div class="ws-task-main"><div class="ws-task-title-row"><h3>' +
               esc(t.title) +
               '</h3><span class="ws-task-status">' +
@@ -618,7 +617,9 @@ function renderWsTasks() {
               wsDate(t.dueDate) +
               '</span><span>Responsable : ' +
               esc(assigned ? wsName(assigned) : 'Toute la division') +
-              '</span></div><details class="ws-report"><summary>Mon avancement & travail rendu</summary><form class="ws-task-progress-form" data-id="' +
+              '</span></div><details class="ws-report"><summary>Mon avancement<span class="sr-only"> pour ' +
+              esc(t.title) +
+              '</span></summary><form novalidate class="ws-task-progress-form" data-id="' +
               esc(t.id) +
               '"><label>Statut<select name="status" ' +
               (canUpdate ? '' : 'disabled') +
@@ -661,11 +662,13 @@ function renderWsTasks() {
 }
 function wsTaskForm(task) {
   return (
-    '<form class="ws-editor-form" id="ws-task-form" data-id="' +
+    '<form novalidate class="ws-editor-form" id="ws-task-form" data-id="' +
     esc(task?.id || '') +
     '" hidden><div class="ws-form-top"><h3>' +
     (task ? 'Modifier la tâche' : 'Créer une tâche') +
-    '</h3><button type="button" class="ws-icon-button" data-ws-action="cancel-form">×</button></div><div class="ws-form-grid"><label>Titre<input name="title" required maxlength="120" value="' +
+    '</h3><button type="button" class="ws-icon-button" data-ws-action="cancel-form" aria-label="Fermer le formulaire">' +
+    icon('close') +
+    '</button></div><div class="ws-form-grid"><label>Titre<input name="title" required maxlength="120" value="' +
     esc(task?.title || '') +
     '"></label><label>Échéance<input type="date" name="dueDate" value="' +
     esc(task?.dueDate || '') +
@@ -689,15 +692,17 @@ function wsTaskForm(task) {
 }
 async function wsReload(section = wsSection) {
   wsSection = ['home', 'calendar', 'tasks'].includes(section) ? section : 'home';
-  localStorage.setItem(WS_SECTION_KEY, wsSection);
+  MRD.remember(WS_SECTION_KEY, wsSection);
   await loadWorkspace();
 }
 document.addEventListener('click', async (e) => {
   const tab = e.target.closest('[data-ws-tab]');
   if (tab) {
     wsSection = tab.dataset.wsTab;
-    localStorage.setItem(WS_SECTION_KEY, wsSection);
+    MRD.remember(WS_SECTION_KEY, wsSection);
     renderWorkspace();
+    $('.ws-tab[aria-current]')?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
     return;
   }
   const b = e.target.closest('[data-ws-action]');
@@ -707,6 +712,7 @@ document.addEventListener('click', async (e) => {
   if (action === 'month-prev' || action === 'month-next' || action === 'month-today') {
     wsCalendarSetMonth(action === 'month-prev' ? -1 : action === 'month-next' ? 1 : null);
     renderWorkspace();
+    $('[data-ws-action="' + action + '"]')?.focus({ preventScroll: true });
     return;
   }
   if (action === 'view-event') {
@@ -714,60 +720,41 @@ document.addEventListener('click', async (e) => {
     return;
   }
   if (action === 'close-event-details') {
-    if (e.target === b || b.matches('.ws-icon-button')) $('#ws-event-details')?.remove();
+    $('#ws-event-details')?.close();
     return;
   }
   try {
-    if (action === 'new-event') {
-      let f = $('#ws-event-form');
-      if (!f) {
-        $('#ws-content').insertAdjacentHTML('afterbegin', wsEventForm());
-        f = $('#ws-event-form');
-        if (f) initMrdDatePickers(f);
-      }
-      if (!f) {
-        toast('Le formulaire événement ne peut pas être chargé.', 'err');
-        return;
-      }
-      f.hidden = false;
-      f.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
-    if (action === 'new-task') {
-      let f = $('#ws-task-form');
-      if (!f) {
-        $('#ws-content').insertAdjacentHTML('afterbegin', wsTaskForm());
-        f = $('#ws-task-form');
-        if (f) initMrdDatePickers(f);
-      }
-      if (!f) {
-        toast('Le formulaire de tâche ne peut pas être chargé.', 'err');
-        return;
-      }
-      f.hidden = false;
-      f.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
     if (action === 'cancel-form') {
-      const f = b.closest('form');
-      if (f) f.hidden = true;
+      const form = b.closest('form');
+      const type = form.id === 'ws-event-form' ? 'event' : 'task';
+      form.remove();
+      $('[data-ws-action="new-' + type + '"]')?.focus();
       return;
     }
-    if (action === 'edit-event') {
-      const item = ws.calendar.find((x) => String(x.id) === String(id));
-      $('#ws-event-details')?.remove();
-      $('#ws-event-form')?.remove();
-      $('#ws-content').insertAdjacentHTML('afterbegin', wsEventForm(item));
-      $('#ws-event-form').hidden = false;
-      initMrdDatePickers($('#ws-event-form'));
-      $('#ws-event-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
-    if (action === 'edit-task') {
-      const item = ws.tasks.find((x) => x.id === id);
-      $('#ws-task-form')?.remove();
-      $('#ws-content').insertAdjacentHTML('afterbegin', wsTaskForm(item));
-      $('#ws-task-form').hidden = false;
+    if (['new-task', 'edit-task', 'new-event', 'edit-event'].includes(action)) {
+      const isEvent = action.endsWith('event');
+      const editing = action.startsWith('edit');
+      const type = isEvent ? 'event' : 'task';
+      const selector = '#ws-' + type + '-form';
+      const item = editing
+        ? (isEvent ? ws.calendar : ws.tasks).find((x) => String(x.id) === id)
+        : null;
+      if (editing && !item) return;
+      $('#ws-event-details')?.close();
+      if (isEvent && wsSection !== 'calendar') {
+        wsSection = 'calendar';
+        MRD.remember(WS_SECTION_KEY, wsSection);
+        renderWorkspace();
+      }
+      $(selector)?.remove();
+      $('.ws-section-heading').insertAdjacentHTML(
+        'afterend',
+        isEvent ? wsEventForm(item) : wsTaskForm(item),
+      );
+      const form = $(selector);
+      form.hidden = false;
+      form.querySelector('input').focus({ preventScroll: true });
+      form.scrollIntoView({ block: 'center' });
       return;
     }
     if (action === 'delete-event' || action === 'delete-task') {
@@ -788,19 +775,26 @@ document.addEventListener('click', async (e) => {
       return;
     }
     if (action === 'join' || action === 'leave') {
+      b.disabled = true;
       await saveWorkspace({ action: 'signup', eventId: id, join: action === 'join' });
-      toast(action === 'join' ? 'Inscription confirmée.' : 'Désinscription enregistrée.', 'ok');
       await wsReload('calendar');
+      toast(action === 'join' ? 'Inscription confirmée.' : 'Désinscription enregistrée.', 'ok');
     }
   } catch (err) {
     toast(err.message, 'err');
+  } finally {
+    b.disabled = false;
   }
 });
 document.addEventListener('submit', async (e) => {
   const f = e.target;
+  if (!f.matches('#effectif form, #display-profile-form')) return;
+  e.preventDefault();
+  const submit = e.submitter;
+  if (submit?.disabled) return;
+  if (submit) submit.disabled = true;
   try {
     if (f.matches('.ws-roster-form')) {
-      e.preventDefault();
       const d = new FormData(f),
         id = Number(f.dataset.id);
       await api.post('/users/profile', {
@@ -824,7 +818,6 @@ document.addEventListener('submit', async (e) => {
       return;
     }
     if (f.id === 'ws-event-form') {
-      e.preventDefault();
       const d = new FormData(f);
       await saveWorkspace({
         action: 'event-upsert',
@@ -842,7 +835,6 @@ document.addEventListener('submit', async (e) => {
       return;
     }
     if (f.matches('.ws-report-form')) {
-      e.preventDefault();
       const d = new FormData(f);
       await saveWorkspace({
         action: 'event-report',
@@ -855,7 +847,6 @@ document.addEventListener('submit', async (e) => {
       return;
     }
     if (f.id === 'ws-task-form') {
-      e.preventDefault();
       const d = new FormData(f);
       await saveWorkspace({
         action: 'task-upsert',
@@ -872,7 +863,6 @@ document.addEventListener('submit', async (e) => {
       return;
     }
     if (f.matches('.ws-task-progress-form')) {
-      e.preventDefault();
       const d = new FormData(f);
       await saveWorkspace({
         action: 'task-progress',
@@ -885,7 +875,6 @@ document.addEventListener('submit', async (e) => {
       return;
     }
     if (f.id === 'display-profile-form') {
-      e.preventDefault();
       const d = new FormData(f),
         payload = { displayFirstName: d.get('first'), displayLastName: d.get('last') };
       if (profileAvatarChanged) payload.avatarData = pendingProfileAvatar;
@@ -907,18 +896,9 @@ document.addEventListener('submit', async (e) => {
   } catch (err) {
     e.preventDefault();
     toast(err.message || 'Enregistrement impossible.', 'err');
+  } finally {
+    if (submit) submit.disabled = false;
   }
 });
 
-initMrdDatePickers(document);
-const activePageLabel = $('#active-page-label');
-if (activePageLabel) activePageLabel.textContent = PAGE_LABELS.edit;
-applyTheme(localStorage.getItem(KEY.theme) || 'dark');
-try {
-  load(JSON.parse(localStorage.getItem(KEY.draft)) || {});
-} catch {
-  load({});
-}
-$('.layout').dataset.activeTab = 'edit';
-setPreview(true);
 restoreSession();

@@ -583,16 +583,55 @@ async function audit(env, user, action, target) {
   }
 }
 
-
 async function recordVisit(env, site, visitor) {
   const digest = await hash(site + ":" + visitor);
   const now = Date.now();
-  // Limiter les écritures répétées à une visite par heure et par navigateur/compte.
+  // Limiter les écritures répétées à une visite par tranche de cinq minutes.
   await env.DB.prepare(
-    "INSERT INTO visit_events (site, visitor_hash, seen_at) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM visit_events WHERE site = ? AND visitor_hash = ? AND seen_at >= ?)"
-  ).bind(site, digest, now, site, digest, now - 5 * 60 * 1000).run();
+    "INSERT INTO visit_events (site, visitor_hash, seen_at) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM visit_events WHERE site = ? AND visitor_hash = ? AND seen_at >= ?)",
+  )
+    .bind(site, digest, now, site, digest, now - 5 * 60 * 1000)
+    .run();
 }
 
+// Les totaux couvrent des périodes glissantes. Le graphique comprend l'heure en cours
+// et les 71 heures civiles précédentes. Les deux séries utilisent le même instant.
+async function visitSummary(db, now) {
+  const hour = 3600000;
+  const start = Math.floor(now / hour) * hour - 71 * hour;
+  const [totals, buckets] = await db.batch([
+    db
+      .prepare(
+        `SELECT site,
+        COUNT(DISTINCT CASE WHEN seen_at >= ? THEN visitor_hash END) AS h24,
+        COUNT(DISTINCT CASE WHEN seen_at >= ? THEN visitor_hash END) AS h48,
+        COUNT(DISTINCT visitor_hash) AS h72
+      FROM visit_events WHERE seen_at >= ? AND seen_at <= ? GROUP BY site`,
+      )
+      .bind(now - 24 * hour, now - 48 * hour, now - 72 * hour, now),
+    db
+      .prepare(
+        `SELECT site, CAST((seen_at - ?) / ? AS INTEGER) AS slot,
+        COUNT(DISTINCT visitor_hash) AS total
+      FROM visit_events WHERE seen_at >= ? AND seen_at <= ? GROUP BY site,slot`,
+      )
+      .bind(start, hour, start, now),
+  ]);
+  const stats = {};
+  for (const site of ["portal", "panel"]) {
+    const { h24 = 0, h48 = 0, h72 = 0 } = totals.results.find((row) => row.site === site) || {};
+    stats[site] = {
+      h24,
+      h48,
+      h72,
+      hourly: Array.from({ length: 72 }, (_, i) => ({ time: start + i * hour, count: 0 })),
+    };
+  }
+  for (const { site, slot, total } of buckets.results) {
+    if (Object.hasOwn(stats, site)) stats[site].hourly[slot].count = total;
+  }
+  return stats;
+}
 export default {
   async fetch(req, env) {
     const origin = req.headers.get("Origin") || "";
@@ -658,7 +697,7 @@ export default {
 
       if (route === "/stats/visit") {
         const visitor = String(b.visitor || "");
-        if (!/^[a-f0-9-]{36}$/.test(visitor) || !/^[a-f0-9-]{36}$/.test(visitor.replace(/-/g, "-"))) {
+        if (!/^[a-f0-9-]{36}$/.test(visitor)) {
           return json({ error: "Identifiant de visite invalide." }, 400, cors);
         }
         await recordVisit(env, "portal", visitor);
@@ -1572,33 +1611,7 @@ export default {
           return json({ error: "Accès refusé." }, 403, cors);
         }
         const now = Date.now();
-        const hour = 60 * 60 * 1000;
-        const since = Math.floor(now / hour) * hour - 72 * hour;
-        const rows = await env.DB.prepare(
-          "SELECT site, visitor_hash, seen_at FROM visit_events WHERE seen_at >= ? ORDER BY seen_at"
-        ).bind(since).all();
-        const stats = {
-          portal: { h24: 0, h48: 0, h72: 0, hourly: [] },
-          panel: { h24: 0, h48: 0, h72: 0, hourly: [] },
-        };
-        for (const site of Object.keys(stats)) {
-          const visits = (rows.results || []).filter((row) => row.site === site);
-          for (const hours of [24, 48, 72]) {
-            stats[site]["h" + hours] = new Set(
-              visits.filter((row) => row.seen_at >= now - hours * hour).map((row) => row.visitor_hash)
-            ).size;
-          }
-          for (let i = 71; i >= 0; i--) {
-            const bucket = Math.floor(now / hour) * hour - i * hour;
-            stats[site].hourly.push({
-              time: bucket,
-              count: new Set(
-                visits.filter((row) => row.seen_at >= bucket && row.seen_at < bucket + hour)
-                  .map((row) => row.visitor_hash)
-              ).size,
-            });
-          }
-        }
+        const stats = await visitSummary(env.DB, now);
         return json({ stats, updatedAt: now }, 200, cors);
       }
 

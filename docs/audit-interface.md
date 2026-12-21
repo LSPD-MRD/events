@@ -1,0 +1,63 @@
+# Portail et administration MRD
+
+L’audit couvre le portail public, les six fiches d’événements en ligne, les publications et leur aperçu, la connexion et les sept espaces du panel. La référence de départ est le commit `ea7f7eb`.
+
+## Problèmes observés et corrections
+
+| Priorité | Parcours | Constat initial | Correction |
+| --- | --- | --- | --- |
+| Haute | Accueil et lecture | Le titre sortait du cadre à 320 et 390 px. En thème clair, une partie du texte se confondait avec le fond. | Taille fluide, bandeau bleu nuit dans les deux thèmes, typographie locale et contrastes revus. |
+| Haute | Événements | Un lien direct pouvait laisser la fiche invisible si une autre rubrique était mémorisée. Le retour après rechargement pouvait afficher une liste vide. | Résolution du lien à l’ouverture, liste initialisée dans tous les cas, historique et retour du focus. |
+| Haute | Formulaires | Un gestionnaire de clic tentait d’appeler `forEach` sur un élément absent. Les sélecteurs et calendriers dupliqués restaient dans le document. Des champs n’avaient pas de libellé et des boutons étaient imbriqués. | Contrôles natifs stylisés, actions séparées, libellés, messages d’erreur liés au champ et focus sur la première erreur. |
+| Haute | Division | Des rendez-vous débordaient des cases sur téléphone. Annuler une modification puis créer un rendez-vous pouvait rouvrir le précédent. | Agenda chronologique sous 940 px, grille mensuelle au-delà, création et modification distinctes. Les notes sont intégrées aux fiches des membres. Le suivi personnel compte les tâches attribuées au membre et les tâches ouvertes à tous. |
+| Haute | Navigation au clavier | Les rubriques étaient incomplètement exposées comme onglets. Le glisser-déposer constituait le seul moyen de changer l’ordre. Le focus pouvait sortir des fenêtres. | Onglets reliés à leurs panneaux, flèches et touches Début et Fin, lien d’évitement, boutons de déplacement et dialogues natifs. |
+| Moyenne | Éditeur | L’aperçu était généré dès la connexion et recalculé alors qu’il était masqué. Plusieurs rangées d’actions réduisaient la surface de saisie. | Initialisation à la première visite, rendu uniquement lorsque l’aperçu est affiché, vue plein écran sur petit écran et menu Fichier. |
+| Moyenne | Accès et journal | Le tableau débordait sur mobile. Les détails des courbes reposaient sur le survol. | Lignes libellées sur mobile, courbes distinctes et tableau des valeurs horaires consultable au clavier. |
+| Moyenne | Cohérence | Plusieurs feuilles se contredisaient. Les anciennes fiches utilisaient des icônes et polices différentes. | Thèmes, couleurs, niveaux de titres et composants communs. Les pictogrammes décoratifs des anciennes fiches sont retirés au rendu. Les originaux et leurs identifiants sont conservés. |
+
+## Poids des ressources
+
+Tailles source en octets, avant compression HTTP. Les lignes incluent les fichiers partagés utilisés par chaque interface et ne s’additionnent pas.
+
+| Ressource | Avant | Après | Réduction |
+| --- | ---: | ---: | ---: |
+| Styles de l’administration | 147 179 | 44 479 | 70 % |
+| Styles publics et fiches | 37 657 | 18 114 | 52 % |
+| Scripts admin, générateur et utilitaires partagés | 175 230 | 151 073 | 14 % |
+| Écusson servi dans l’interface | 1 283 238 | 27 426 | 98 % |
+
+Le fichier Inter variable de 48 368 octets est hébergé avec le site et sa licence. Le portail charge les vignettes à l’ouverture de la rubrique. Les fichiers d’origine des publications restent disponibles en pleine résolution.
+
+Pour la fréquentation, D1 renvoie les agrégats par site et par heure. Le Worker reçoit au plus deux totaux et 144 lignes horaires pour les deux sites. La forme de la réponse reste identique. Un test SQLite vérifie les doublons, les heures incomplètes, les bornes glissantes et les périodes sans visites.
+
+## Vérification
+
+Les contrôles ont été exécutés dans Chromium et WebKit avec Playwright, en français et avec la réduction des animations activée. La suite vérifie les parcours, les erreurs JavaScript, les débordements, les pictogrammes visibles et les règles automatisables d’axe-core. Elle exerce également les comptes CO, ACO et éditeur avec des réponses simulées. Les requêtes vers le Worker sont interceptées.
+
+| Largeur | Thème | Contrôles par moteur sur le contenu actuel |
+| --- | --- | ---: |
+| 320 px | Clair | 25 |
+| 390 px | Sombre | 25 |
+| 820 px | Sombre | 25 |
+| 1 440 px | Clair | 25 |
+
+Les essais complémentaires de mise en page couvrent 11 vues de 320 à 1 920 px avec des noms et des notes longs, deux formats paysage et un essai à 200 % de taille de texte. La suite contient un contrôle ciblé sur la barre d’outils à 320 px avec le texte doublé.
+
+Ces contrôles ne certifient pas la conformité WCAG. Les lecteurs d’écran sur matériel réel, les PDF et images fournis par les auteurs et les écritures en production restent hors du périmètre automatisé. Le contenu de l’aperçu isolé est vérifié par son titre et les fiches publiques sont analysées séparément.
+
+## Reproduire les tests
+
+Depuis la racine du dépôt, avec Node.js 24 et une copie de travail dédiée aux tests. Les dépendances de test ne font pas partie du site publié.
+
+```sh
+npm run check --prefix worker
+npm test --prefix worker
+npm install --no-save --no-package-lock playwright@1.58.2 axe-core@4.14.1
+npx playwright install chromium webkit
+node tests/ui.cjs
+BROWSER=webkit node tests/ui.cjs
+```
+
+La suite utilise les rubriques et les fiches actuellement versionnées. Elle suppose que les deux premières rubriques visibles sont les événements et les communications avec au moins une publication. Le nombre d’écrans contrôlés évolue avec le catalogue.
+
+GitHub Pages publie l’interface après fusion dans `main`. La mise à jour des statistiques dans `worker/worker.js` se déploie séparément dans Cloudflare. L’interface reste compatible avec la réponse existante. Aucune migration de données n’est nécessaire.

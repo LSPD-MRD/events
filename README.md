@@ -25,6 +25,8 @@ npm run check --prefix worker
 
 The GitHub Actions workflow also checks syntax for the panel and public JavaScript files.
 
+See the [interface audit and browser test instructions](docs/audit-interface.md) for the Playwright and axe-core checks on Chromium and WebKit.
+
 ## Deployment
 
 1. Changes to `main` trigger the GitHub Pages workflow.

@@ -2,20 +2,19 @@ const blank = () => ({
   slug: '',
   meta: {
     title: '',
-    badge: 'Mission Row Police Department · MRD Event',
+    badge: 'LSPD · Vespucci Police Station',
     date: '',
-    divider: '★ RÈGLEMENT ★',
+    divider: 'Règlement',
     pageTitle: '',
-    logo: '../public/Logo MRD V2.png',
-    fl: 'Sergeant Andrea BIANCHI · Commanding Officer MRD',
-    fr: 'LSPD · MRPD',
+    logo: '../public/mrd.webp',
+    fl: 'Media Relations Division',
+    fr: 'Los Santos Police Department',
   },
-  card: { status: 'soon', icon: '🎉', title: '', desc: '', date: '' },
+  card: { status: 'soon', title: '', desc: '', date: '' },
   sections: [],
 });
 const newSec = (type) => ({
   type,
-  icon: '📋',
   title: 'Nouvelle section',
   body: '',
   lead: '',
@@ -26,69 +25,48 @@ const newSec = (type) => ({
 });
 
 const SAMPLE = {
-  slug: 'hide-and-seek',
-  meta: { title: 'Hide & Seek\nMRPD', date: '📅 03 juin 2026 · 21h15 (après RC)' },
+  slug: 'exemple-hide-and-seek',
+  meta: { title: 'Hide & Seek\nLSPD', date: '03 juin 2026 · 21h15 (après RC)' },
   card: {
     status: 'live',
-    icon: '🔦',
-    desc: 'Cache-cache en 3 rounds dans le poste Mission Row.',
+    desc: 'Cache-cache en 3 rounds dans le poste Vespucci.',
     date: 'Mercredi 03/06/26',
   },
   sections: [
     {
       type: 'text',
-      icon: '📋',
       title: 'Présentation',
       body: 'Cache-cache organisé par la **Media Relations Division**, en **3 rounds**.',
-      lead: '',
-      note: '',
-      box: '',
-      italic: false,
-      variant: false,
     },
     {
       type: 'list',
-      icon: '🚫',
       title: 'Zones Interdites',
       body: "Se cacher !!à l'air libre!!\nSe cacher !!dans les escaliers!!",
       lead: '',
-      note: '⚠️ Cachette invalide = élimination du round.',
+      note: 'Cachette invalide = élimination du round.',
       box: '',
       italic: false,
       variant: true,
     },
     {
       type: 'cards',
-      icon: '🗺️',
       title: 'Les 3 Rounds',
-      body: '🔦 | ROUND 1 | Sous-sol et parking | -1\n🚪 | ROUND 2 | Rez-de-chaussée | 0\n🏢 | ROUND 3 | Premier étage | 1',
-      lead: '',
-      note: '',
-      box: '',
-      italic: false,
-      variant: false,
+      body: 'ROUND 1 | Sous-sol et parking | -1\nROUND 2 | Rez-de-chaussée | 0\nROUND 3 | Premier étage | 1',
     },
     {
       type: 'list',
-      icon: '📊',
       title: 'Notation',
       body: 'Un classement par **round**\nClassement final = **moyenne des 3 rounds**',
       lead: '',
       note: '',
-      box: '🧮 | Score final = **(R1 + R2 + R3) ÷ 3**',
+      box: 'Score final = **(R1 + R2 + R3) ÷ 3**',
       italic: false,
       variant: false,
     },
     {
       type: 'prizes',
-      icon: '💰',
       title: 'Classement - Top 3',
-      body: '🥇 | 1ère place | À définir\n🥈 | 2ème place | À définir\n🥉 | 3ème place | À définir',
-      lead: '',
-      note: '',
-      box: '',
-      italic: false,
-      variant: false,
+      body: '1ère place | À définir\n2ème place | À définir\n3ème place | À définir',
     },
   ],
 };
@@ -99,18 +77,18 @@ const TYPES = {
     hint: 'Paragraphes séparés par une ligne vide. **doré** et !!rouge!! disponibles.',
   },
   list: { label: 'Liste', hint: 'Un point par ligne. **doré** et !!rouge!! disponibles.' },
-  cards: { label: 'Cartes', hint: 'emoji | tag | libellé | gros texte (optionnel)' },
+  cards: { label: 'Cartes', hint: 'Numéro | libellé | gros texte (optionnel)' },
   info: { label: 'Infos', hint: 'titre | valeur' },
   timeline: { label: 'Planning', hint: 'horaire | activité | responsable' },
   roles: { label: 'Colonnes', hint: 'Titre puis un point par ligne. Colonnes séparées par ---' },
   choices: {
     label: 'Choix',
-    hint: 'emoji | texte | wait (bleu) ou hunt (doré). Sans emoji : texte seul.',
+    hint: 'Texte seul, ou texte | wait (bleu) ou hunt (doré).',
   },
-  prizes: { label: 'Podium', hint: 'emoji | rang | gain | gold, silver ou bronze' },
+  prizes: { label: 'Podium', hint: 'Rang | gain | gold, silver ou bronze' },
   stands: {
     label: 'Stands',
-    hint: 'Nom, puis : jeu | description, ★ bonus | description, score: barème. Stands séparés par ---',
+    hint: 'Nom, puis : jeu | description, + bonus | description, score: barème. Stands séparés par ---',
   },
   html: {
     label: 'HTML libre',
@@ -124,116 +102,25 @@ const PREVIEW_HOOK =
 let ev,
   list = [],
   portalSettingsLoaded = false,
-  portalSettings = {
-    order: ['events', 'documents', 'news'],
-    visible: { events: true, news: false, documents: true },
-    categories: [
-      {
-        id: 'events',
-        name: 'Événements',
-        type: 'events',
-        description: 'Fiches et cartes des événements',
-      },
-      {
-        id: 'news',
-        name: 'News & actualités',
-        type: 'publications',
-        description: 'Actualités et communiqués',
-      },
-      {
-        id: 'documents',
-        name: 'Communication interne',
-        type: 'publications',
-        description: 'Documents et communications officielles',
-      },
-    ],
-  },
+  portalSettings = MRD.settings(),
   slugTouched = false,
   lastScroll = 0,
   previewTimer,
-  draftTimer,
-  previewPreference = true;
-const PORTAL_CATEGORIES = {
-  events: 'Événements',
-  news: 'News & actualités',
-  documents: 'Communication interne',
-};
-const BUILTIN_PORTAL_CATEGORIES = [
-  {
-    id: 'events',
-    name: 'Événements',
-    type: 'events',
-    description: 'Fiches et cartes des événements',
-  },
-  {
-    id: 'news',
-    name: 'News & actualités',
-    type: 'publications',
-    description: 'Actualités et communiqués',
-  },
-  {
-    id: 'documents',
-    name: 'Communication interne',
-    type: 'publications',
-    description: 'Documents et communications officielles',
-  },
-];
-const canManagePortalCategories = (user) =>
-  !!user &&
-  ((user.role === 'owner' && user.grade === 'Commanding Officer') ||
-    (user.role === 'admin' && user.grade === 'Assistant Commanding Officer'));
-const validPortalCategoryId = (id) =>
-  ['events', 'news', 'documents'].includes(id) ||
-  (typeof id === 'string' && /^custom-[a-z0-9-]{1,64}$/.test(id));
-const loadPortalSettings = async () => {
+  draftTimer;
+const canManageAccessUser = (user) =>
+  (user?.role === 'owner' && user.grade === 'Commanding Officer') ||
+  (user?.role === 'admin' && user.grade === 'Assistant Commanding Officer');
+
+async function loadPortalSettings() {
   if (portalSettingsLoaded) return;
-  const response = await fetch('../public/portal-settings.js', { cache: 'no-store' });
-  if (!response.ok)
-    throw new Error('Impossible de lire les paramètres du portail (' + response.status + ').');
+  const response = await fetch('../public/portal-settings.js', { cache: 'no-cache' });
+  if (!response.ok) throw new Error('Paramètres du portail indisponibles.');
   const source = await response.text();
-  const start = source.indexOf('{'),
-    end = source.lastIndexOf('}');
-  if (start < 0 || end < start) throw new Error('Format des paramètres du portail invalide.');
-  const value = JSON.parse(source.slice(start, end + 1));
-  const incoming = Array.isArray(value.categories) ? value.categories : BUILTIN_PORTAL_CATEGORIES;
-  const categories = incoming
-    .filter(
-      (c) =>
-        c &&
-        validPortalCategoryId(c.id) &&
-        typeof c.name === 'string' &&
-        c.name.trim() &&
-        (c.id === 'events' ? c.type === 'events' : c.type === 'publications'),
-    )
-    .map((c) => ({
-      id: c.id,
-      name: c.name.trim().slice(0, 48),
-      type: c.id === 'events' ? 'events' : 'publications',
-      description: String(c.description || '')
-        .trim()
-        .slice(0, 100),
-    }));
-  if (!Array.isArray(value.categories))
-    for (const builtin of BUILTIN_PORTAL_CATEGORIES)
-      if (!categories.some((c) => c.id === builtin.id)) categories.push({ ...builtin });
-  const ids = categories.map((c) => c.id);
-  const order = Array.isArray(value.order)
-    ? value.order.filter((id, i, all) => ids.includes(id) && all.indexOf(id) === i)
-    : [];
-  const visible = Object.fromEntries(
-    categories.map((c) => [
-      c.id,
-      typeof value.visible?.[c.id] === 'boolean' ? value.visible[c.id] : c.id !== 'news',
-    ]),
+  portalSettings = MRD.settings(
+    JSON.parse(source.slice(source.indexOf('{'), source.lastIndexOf('}') + 1)),
   );
-  portalSettings = {
-    order: [...order, ...ids.filter((id) => !order.includes(id))],
-    visible,
-    categories,
-  };
-  Object.assign(PORTAL_CATEGORIES, Object.fromEntries(categories.map((c) => [c.id, c.name])));
   portalSettingsLoaded = true;
-};
+}
 
 const api = {
   cfg() {
@@ -264,10 +151,8 @@ const api = {
         headers,
         body: JSON.stringify(body),
       });
-    } catch (error) {
-      throw new Error(
-        'Échec de connexion au Worker. Vérifie le CORS et la disponibilité du serveur.',
-      );
+    } catch {
+      throw new Error('Le serveur MRD est indisponible. Réessaie dans un instant.');
     }
 
     const data = await response.json().catch(() => ({}));
@@ -283,7 +168,3 @@ const api = {
     return data;
   },
 };
-
-const avatarDataCache = new Map();
-const avatarRequestQueue = new Map();
-let avatarBatchScheduled = false;

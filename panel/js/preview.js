@@ -1,45 +1,67 @@
-const refresh = () => {
-  if (!ev) return;
-  const frame = $('#pv');
+let previewPreference = true;
+const compactEditor = matchMedia('(max-width: 1039px)');
+const preview = $('#preview'),
+  previewDialog = $('#mobile-preview');
+function syncPreviewButton() {
+  const button = $('.preview-toggle');
+  if (!button) return;
+  button.setAttribute('aria-pressed', String(!preview.hidden));
+  button.title = preview.hidden ? 'Afficher l’aperçu' : 'Masquer l’aperçu';
+}
+function setPreview(show, remember = true) {
+  const layout = $('.layout');
+  const visible = !!(show && !layout.hidden && layout.dataset.activeTab === 'edit' && ev);
+  if (remember && !compactEditor.matches) previewPreference = visible;
+  preview.hidden = !visible;
+  layout.classList.toggle('preview-open', visible && !compactEditor.matches);
+  const modal = visible && compactEditor.matches;
+  if (modal && !previewDialog.open) {
+    previewDialog.append(preview);
+    previewDialog.showModal();
+  } else if (!modal && previewDialog.open) {
+    previewDialog.close();
+    layout.append(preview);
+  }
+  syncPreviewButton();
+  schedulePreview();
+}
+previewDialog.addEventListener('cancel', (e) => {
+  e.preventDefault();
+  setPreview(false);
+});
+compactEditor.addEventListener('change', () =>
+  setPreview(!compactEditor.matches && previewPreference, false),
+);
+document.addEventListener('mrd-theme', () => schedulePreview());
+function schedulePreview() {
   clearTimeout(previewTimer);
+  if (preview.hidden || !ev) return;
+  const frame = $('#pv');
+  $('#url').textContent = ev.slug ? '/' + ev.slug + '/' : 'Brouillon';
   previewTimer = setTimeout(() => {
-    if (!frame) return;
+    if (preview.hidden || !ev) return;
     try {
-      const html = page(ev);
-      // Mirror the public portal's detail-page wrapper and active color theme.
-      // The generated document already loads the same public stylesheets as the portal.
-      const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
-      const themed = html
-        .replace('<html lang="fr">', '<html lang="fr" data-theme="' + theme + '">')
-        .replace(
-          '<body>',
-          '<body class="mrd-app"><main id="app-root"><section class="content-wrap"><div class="event-detail">',
-        )
-        .replace('</body>', '</div></section></main></body>');
-      frame.srcdoc = themed.includes('</body>')
-        ? themed.replace('</body>', PREVIEW_HOOK + '</body>')
-        : themed + PREVIEW_HOOK;
-      frame.dataset.previewError = '';
+      const html = page(ev, true).replace(
+        '<html lang="fr">',
+        '<html lang="fr" data-theme="' + document.documentElement.dataset.theme + '">',
+      );
+      frame.srcdoc = html.replace('</body>', PREVIEW_HOOK + '</body>');
     } catch (error) {
-      frame.dataset.previewError = 'true';
+      console.error('Aperçu indisponible', error);
       frame.srcdoc =
-        '<!doctype html><html lang="fr"><meta charset="utf-8"><style>body{font:14px system-ui;background:#0b1118;color:#edf3f7;padding:24px}h2{color:#d6b574}pre{white-space:pre-wrap;color:#ff9b9b}</style><h2>Impossible de générer l’aperçu</h2><p>Vérifie les champs et les sections de cette page.</p><pre>' +
-        String((error && error.message) || error).replace(
-          /[&<>]/g,
-          (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c],
-        ) +
-        '</pre></html>';
-      console.error('MRD preview generation failed:', error);
+        '<!DOCTYPE html><html lang="fr"><p>Impossible de générer l’aperçu. Vérifie les sections.</p></html>';
     }
-  }, 120);
-  const url = $('#url');
-  if (url) url.textContent = `/${ev.slug || '…'}/`;
+  }, 160);
+}
+function refresh() {
+  if (!ev) return;
+  schedulePreview();
   clearTimeout(draftTimer);
   draftTimer = setTimeout(() => {
     try {
       localStorage.setItem(KEY.draft, json(ev));
-    } catch (error) {
-      console.warn('Impossible de sauvegarder le brouillon localement:', error);
+    } catch {
+      toast('Brouillon non enregistré. Vérifie l’espace de stockage.', 'warn');
     }
-  }, 600);
-};
+  }, 500);
+}
