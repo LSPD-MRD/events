@@ -1,5 +1,14 @@
 window.MRD_PUBLICATIONS = [
   {
+    "id": "vespucci-police-station-compte-rendu-de-ceremonie-20-12-26-mxxu9m09",
+    "kind": "comm-interne",
+    "title": "🔵 VESPUCCI POLICE STATION | Compte rendu de cérémonie - 20/12/26",
+    "summary": "",
+    "date": "2026-12-20",
+    "mime": "image/png",
+    "file": "public/uploads/vespucci-police-station-compte-rendu-de-ceremonie-20-12-26-mxxu9m09.png"
+  },
+  {
     "id": "vespucci-police-station-compte-rendu-de-ceremonie-22-11-2026-mwsfqtr5",
     "kind": "comm-interne",
     "title": "🔵 VESPUCCI POLICE STATION | Compte rendu de cérémonie - 22/11/2026",
