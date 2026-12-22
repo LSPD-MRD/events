@@ -43,7 +43,13 @@ Les contrôles ont été exécutés dans Chromium et WebKit avec Playwright, en 
 
 Les essais complémentaires de mise en page couvrent 11 vues de 320 à 1 920 px avec des noms et des notes longs, deux formats paysage et un essai à 200 % de taille de texte. La suite contient un contrôle ciblé sur la barre d’outils à 320 px avec le texte doublé.
 
-Ces contrôles ne certifient pas la conformité WCAG. Les lecteurs d’écran sur matériel réel, les PDF et images fournis par les auteurs et les écritures en production restent hors du périmètre automatisé. Le contenu de l’aperçu isolé est vérifié par son titre et les fiches publiques sont analysées séparément.
+Ces contrôles ne certifient pas la conformité WCAG. Les lecteurs d’écran sur matériel réel, les PDF et images fournis par les auteurs et les écritures en production restent hors du périmètre automatisé.
+
+## Vérification de l’aperçu des événements
+
+L’aperçu reprend la structure et les feuilles de style du portail. Le mode **Ajusté** utilise la largeur disponible. Les modes **Bureau** et **Mobile** calculent la mise en page à 1 280 et 390 px avant de réduire l’affichage si nécessaire. Sur ordinateur, le bouton d’agrandissement étend l’aperçu à toute la fenêtre.
+
+La suite intercepte la demande de publication et ouvre une copie locale du portail avec la même fiche. Elle compare le texte, le logo, la police chargée, les couleurs, les dimensions, les espacements et les grilles aux valeurs de l’aperçu. Elle vérifie aussi la conservation des emojis des cartes. Les symboles sont affichés sans fond avec le dessin natif de l’appareil.
 
 ## Reproduire les tests
 

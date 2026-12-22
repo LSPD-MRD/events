@@ -141,11 +141,6 @@ document.addEventListener(
   true,
 );
 
-window.addEventListener('message', (e) => {
-  if (e.source === $('#pv').contentWindow && typeof e.data === 'number') lastScroll = e.data;
-});
-$('#pv').onload = () => $('#pv').contentWindow.postMessage(lastScroll, '*');
-
 $('#file').onchange = async (e) => {
   try {
     if (e.target.files[0]) load(JSON.parse(await e.target.files[0].text()));

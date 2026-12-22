@@ -15,14 +15,6 @@
       /[&<>"']/g,
       (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
     );
-  const cleanHtml = (value) =>
-    window.DOMPurify && typeof value === 'string'
-      ? window.DOMPurify.sanitize(value, {
-          USE_PROFILES: { html: true },
-          FORBID_TAGS: ['style', 'form', 'meta', 'link', 'base', 'iframe', 'object', 'embed'],
-          FORBID_ATTR: ['srcdoc', 'formaction'],
-        })
-      : '';
   const formatter = new Intl.DateTimeFormat('fr-FR', {
     day: 'numeric',
     month: 'long',
@@ -77,11 +69,13 @@
       const cards = items
         .map(
           (e) => `<a class="event-card" href="#event/${encodeURIComponent(slug(e))}">
-        <span class="event-copy">
-          ${e.date ? `<span class="event-date">${esc(text(e.date))}</span>` : ''}
-          <strong>${esc(text(e.title) || 'Événement MRD')}</strong>
-          <span class="event-desc">${esc(text(e.desc) || 'Informations à venir.')}</span>
-        </span><span class="round-btn">${icon('next')}</span>
+        <span class="event-heading">
+          ${e.icon?.trim() ? `<span class="event-card-icon" aria-hidden="true">${esc(e.icon.trim())}</span>` : ''}
+          <strong>${esc(e.title || 'Événement MRD')}</strong>
+          ${icon('next')}
+        </span>
+        <span class="event-desc">${esc(e.desc || 'Informations à venir.')}</span>
+        ${e.date ? `<span class="event-date">${icon('calendar')}${esc(e.date)}</span>` : ''}
       </a>`,
         )
         .join('');
@@ -109,18 +103,9 @@
       data[key] ||
       data[Object.keys(data).find((k) => k.toLowerCase() === key.toLowerCase())] ||
       ev.content;
-    content.innerHTML =
-      cleanHtml(
-        typeof html === 'string'
-          ? html.replaceAll('./public/Logo MRD V2.png', './public/mrd.webp')
-          : html,
-      ) ||
-      `<article class="page"><div class="header"><h1>${esc(text(ev.title))}</h1><p>${esc(text(ev.desc) || 'Informations à venir.')}</p></div></article>`;
-    MRD.cleanEventCopy(content);
-    content.querySelectorAll('img.header-logo').forEach((img) => {
-      if (/\/(?:Logo(?:%20| )MRD(?:%20| )V2\.png|mrd\.webp)$/i.test(img.getAttribute('src') || ''))
-        img.src = './public/mrd.webp';
-    });
+    if (!MRD.renderEvent(content, html)) {
+      content.innerHTML = `<article class="page"><div class="header"><h1>${esc(text(ev.title))}</h1><p>${esc(text(ev.desc) || 'Informations à venir.')}</p></div></article>`;
+    }
     document.title = text(ev.title) + ' · MRD';
     document.body.classList.add('event-view');
     root.hidden = true;

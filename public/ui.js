@@ -14,6 +14,10 @@ const MRD = (() => {
     copy: 'M9 9h12v12H9zM15 5V3H3v12h2',
     trash: 'M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7',
     preview: 'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+    expand: 'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5',
+    shrink: 'M4 9h5V4m6 0v5h5M9 20v-5H4m16 0h-5v5',
+    calendar:
+      'M7 3v4m10-4v4M3 10h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z',
     person: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
     file: 'M5 3h9l5 5v13H5ZM14 3v6h5M9 13h6m-6 4h4',
     check: 'M5 12l5 5L19 7',
@@ -138,8 +142,38 @@ const MRD = (() => {
       el.setAttribute('aria-level', '2');
     });
   }
+  // The portal and editor use the same sanitization, legacy markup and asset paths.
+  function renderEvent(content, html, portalRoot = document.baseURI) {
+    if (!window.DOMPurify || typeof html !== 'string') return false;
+    const fragment = window.DOMPurify.sanitize(html, {
+      USE_PROFILES: { html: true },
+      FORBID_TAGS: ['style', 'form', 'meta', 'link', 'base', 'iframe', 'object', 'embed'],
+      FORBID_ATTR: ['srcdoc', 'formaction'],
+      RETURN_DOM_FRAGMENT: true,
+    });
+    if (!fragment.hasChildNodes()) return false;
+    cleanEventCopy(fragment);
+    for (const img of fragment.querySelectorAll('img.header-logo')) {
+      if (/\/(?:Logo(?:%20| )MRD(?:%20| )V2\.png|mrd\.webp)$/i.test(img.getAttribute('src') || ''))
+        img.setAttribute('src', './public/mrd.webp');
+    }
+    if (portalRoot !== document.baseURI) {
+      for (const el of fragment.querySelectorAll('[src], [poster]')) {
+        for (const attr of ['src', 'poster']) {
+          if (!el.hasAttribute(attr)) continue;
+          try {
+            el.setAttribute(attr, new URL(el.getAttribute(attr), portalRoot).href);
+          } catch {
+            el.removeAttribute(attr);
+          }
+        }
+      }
+    }
+    content.replaceChildren(fragment);
+    return true;
+  }
   const categoryOf = (kind) =>
     ({ 'comm-presse': 'news', 'comm-interne': 'documents', 'compte-rendu': 'documents' })[kind] ||
     kind;
-  return { icon, categoryOf, cleanEventCopy, text, read, remember, settings };
+  return { icon, categoryOf, cleanEventCopy, renderEvent, text, read, remember, settings };
 })();

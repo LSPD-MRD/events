@@ -10,7 +10,7 @@ The panel uses ordered classic scripts and no build step. Keep the load order in
 6. `logs-access.js` — audit logs and account/access management.
 7. `profile.js` — account profile and avatar editing.
 8. `editor-view.js` — field, section and toolbar rendering.
-9. `preview.js` — event preview iframe and preview synchronization.
+9. `preview.js` — live event preview. The editor reads the static public shell once, loads its styles in a scriptless sandbox and calls the same `MRD.renderEvent` helper as the portal. The iframe keeps its document while editing or switching sizes. The local DOMPurify build must be loaded before rendering either view.
 10. `editor.js` — editor state loading, navigation, draft/publish controls, theme and event-page selector.
 11. `actions.js` — delegated action map.
 12. `auth.js` — login/logout, session restoration, permissions and panel event listeners.

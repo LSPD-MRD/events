@@ -678,6 +678,21 @@ details[open] > summary {
 }
 .preview-toggle[aria-pressed="true"] {
   color: var(--blue);
+  background: color-mix(in srgb, var(--blue) 9%, var(--surface));
+  border-color: color-mix(in srgb, var(--blue) 26%, var(--line));
+}
+@media (max-width: 1039px) and (min-height: 540px) {
+  .editor-tools {
+    position: sticky;
+    top: var(--bar);
+    z-index: 4;
+    background: var(--bg);
+    padding-block: 8px;
+    margin-block: -8px;
+  }
+  #edit :is(input, select, textarea, summary, .card button) {
+    scroll-margin-top: 68px;
+  }
 }
 .editor-pages-menu {
   left: 0;
@@ -713,23 +728,35 @@ details[open] > summary {
   border-radius: 13px;
   padding: 12px;
 }
-.sec summary {
+#edit summary {
   display: flex;
   align-items: center;
   gap: 10px;
+  list-style: none;
 }
-.sec summary::before {
+#edit summary::-webkit-details-marker {
+  display: none;
+}
+#edit summary::before {
   content: "";
   width: 9px;
   height: 9px;
+  color: var(--muted);
   border-right: 2px solid currentColor;
   border-bottom: 2px solid currentColor;
   transform: rotate(-45deg);
   margin: 0 5px;
   flex: none;
+  transition: transform 0.18s;
 }
-.sec details[open] summary::before {
+#edit details[open] > summary::before {
   transform: rotate(45deg);
+}
+#edit details.card {
+  padding-block: 12px;
+}
+#edit details.card[open] {
+  padding-bottom: var(--inset);
 }
 .sec-title {
   display: grid;
@@ -748,60 +775,102 @@ details[open] > summary {
 .add-grid {
   margin-top: 8px;
 }
+.card-identity {
+  display: grid;
+  grid-template-columns: minmax(7rem, 0.26fr) 1fr;
+  gap: 12px;
+}
+.card-identity input[name="card.icon"] {
+  text-align: center;
+}
 .preview {
   position: sticky;
+  inset: auto;
   top: calc(var(--bar) + 20px);
+  width: 100%;
+  max-width: none;
   height: calc(100dvh - var(--bar) - 42px);
+  max-height: none;
+  margin: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  box-shadow: 0 8px 32px rgb(3 14 31 / 0.06);
+}
+.preview:modal {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  border: 0;
+  border-radius: 0;
 }
 .preview-bar {
   flex-wrap: nowrap;
-  padding: 10px 14px;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 10px max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left));
   border-bottom: 1px solid var(--line);
 }
 .preview-bar .seg {
-  flex: none;
+  margin-right: auto;
+  min-width: 0;
 }
-.url {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.preview-size {
+  margin-inline: 8px;
   color: var(--muted);
   font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.preview-bar .icon {
+  background: transparent;
+  color: var(--muted);
+}
+.preview-bar .icon:hover {
+  background: var(--raised);
+  color: var(--ink);
+  border-color: transparent;
 }
 .device {
-  width: 100%;
-  max-width: 100%;
-  min-height: 0;
   flex: 1;
-  margin-inline: auto;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  background: var(--subtle);
 }
 .device iframe {
-  width: 100%;
-  height: 100%;
-  border: 0;
-}
-#mobile-preview {
-  width: 100vw;
-  height: 100dvh;
-  max-height: none;
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  transform-origin: top center;
   max-width: none;
+  background: var(--bg);
   border: 0;
-  border-radius: 0;
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow);
 }
-#mobile-preview .preview {
-  position: static;
-  height: 100%;
-  border: 0;
-  border-radius: 0;
+.preview-feedback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.875rem;
 }
-#mobile-preview .preview-bar {
-  padding: 12px max(16px, env(safe-area-inset-right)) 12px 16px;
-}
-#mobile-preview .preview-bar button.icon {
-  margin-left: auto;
+@media (max-width: 550px) {
+  .preview-size {
+    display: none;
+  }
+  .card-identity {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .card-identity input[name="card.icon"] {
+    text-align: left;
+  }
 }
 @media (max-width: 650px) {
   .file-dropdown {
@@ -836,9 +905,6 @@ details[open] > summary {
   }
   .editor-tools .btn {
     padding-inline: 9px;
-  }
-  #mobile-preview .preview-bar .seg {
-    display: none;
   }
   #edit .page-intro .btn {
     width: 100%;

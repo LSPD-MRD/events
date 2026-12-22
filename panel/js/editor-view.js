@@ -101,7 +101,10 @@ const renderEditor = () => {
       <header class="card-head"><h2>Carte du portail</h2><p>Ce qui s'affiche sur la page d'accueil.</p></header>
       <div class="card-body">
         <div class="field"><span class="label">Statut</span>${segment('seg', 'card.status', STATUS, ev.card.status)}</div>
-        ${field('card.title', 'Titre de la carte', { placeholder: 'Par défaut, titre de la page' })}
+        <div class="card-identity">
+          ${field('card.icon', 'Emoji', { placeholder: 'Facultatif' })}
+          ${field('card.title', 'Titre de la carte', { placeholder: 'Par défaut, titre de la page' })}
+        </div>
         ${field('card.desc', 'Description', { rows: 2 })}
         ${field('card.date', 'Date affichée', { placeholder: 'Vendredi 12/06/26' })}
       </div>

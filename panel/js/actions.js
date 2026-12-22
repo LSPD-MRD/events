@@ -34,9 +34,11 @@ const actions = {
   'choose-avatar': () => $('#avatar-file').click(),
 
   device: (el) => {
-    $('#device-frame').style.width = el.dataset.width;
     markActive(el);
+    resizePreview();
   },
+  'expand-preview': () => toggleExpandedPreview(),
+  'retry-preview': () => schedulePreview(),
   'toggle-preview': () => setPreview($('#preview').hidden),
   sample: () => load(structuredClone(SAMPLE)),
   import: () => $('#file').click(),
@@ -87,7 +89,7 @@ const actions = {
       const draftResult = await api.post('/draft/load', { slug });
       if (draftResult.found && draftResult.config) {
         const saved = JSON.parse(draftResult.config);
-        load({ ...saved, slug });
+        load({ ...saved, slug, card: { icon: entry.icon || '', ...saved.card } });
         await setTab('edit');
         toast(
           'Brouillon chargé. Clique sur « Enregistrer » pour mettre à jour la page publique.',
@@ -121,10 +123,9 @@ const actions = {
     const pageRoot = doc.querySelector('.page');
     if (pageRoot) MRD.cleanEventCopy(pageRoot);
     if (!pageRoot) throw new Error('La fiche historique n’a pas de structure reconnue.');
-    const title =
-      doc.querySelector('.header h1')?.textContent?.trim().replace(/\s+/g, ' ') ||
-      entry.title ||
-      '';
+    const heading = pageRoot.querySelector('.header h1');
+    heading?.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
+    const title = heading?.textContent.trim() || entry.title || '';
     const date = doc.querySelector('.date-banner')?.textContent?.trim() || entry.date || '';
     const badge =
       doc.querySelector('.badge')?.textContent?.trim() || 'LSPD · Vespucci Police Station';
@@ -155,6 +156,7 @@ const actions = {
       },
       card: {
         status: entry.status || 'soon',
+        icon: entry.icon || '',
         title: entry.title || title,
         desc: entry.desc || '',
         date: entry.date || '',

@@ -29,6 +29,7 @@ const SAMPLE = {
   meta: { title: 'Hide & Seek\nLSPD', date: '03 juin 2026 · 21h15 (après RC)' },
   card: {
     status: 'live',
+    icon: '🔦',
     desc: 'Cache-cache en 3 rounds dans le poste Vespucci.',
     date: 'Mercredi 03/06/26',
   },
@@ -96,15 +97,12 @@ const TYPES = {
   },
 };
 const STATUS = { live: 'Actif', soon: 'À venir', archived: 'Archivé' };
-const PREVIEW_HOOK =
-  '<script>addEventListener("scroll",()=>parent.postMessage(scrollY,"*"));addEventListener("message",e=>scrollTo(0,e.data))<\/script>';
 
 let ev,
   list = [],
   portalSettingsLoaded = false,
   portalSettings = MRD.settings(),
   slugTouched = false,
-  lastScroll = 0,
   previewTimer,
   draftTimer;
 const canManageAccessUser = (user) =>

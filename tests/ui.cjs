@@ -172,15 +172,79 @@ async function audit(page, label) {
       ]
         .filter((el) => el.clientWidth && el.scrollWidth - el.clientWidth > 2)
         .map((el) => el.outerHTML.slice(0, 100)),
-      emoji: /[\p{Extended_Pictographic}]/u.test(document.body.innerText),
     };
   });
   assert.deepEqual(
     result,
-    { violations: [], overflow: false, clipped: [], emoji: false },
+    { violations: [], overflow: false, clipped: [] },
     label + " " + JSON.stringify(result),
   );
   scans++;
+}
+
+// Compare the actual public page to the editor at the same CSS viewport.
+async function eventLayout(view) {
+  return view.locator("#event-content .page").evaluate(async (article) => {
+    const doc = article.ownerDocument;
+    await doc.fonts.ready;
+    await doc.querySelector(".header-logo").decode();
+    return {
+      width: innerWidth,
+      theme: doc.documentElement.dataset.theme,
+      text: article.innerText,
+      logo: doc.querySelector(".header-logo").src,
+      fonts: [...doc.fonts].map((font) => [font.family, font.status]),
+      layout: [
+        ".site-bar",
+        "#back-events",
+        ".page",
+        ".page h1",
+        ".date-banner",
+        ".section-title",
+        ".highlight",
+        ".rounds-grid",
+        ".prize-card",
+        ".page .footer",
+      ].map((selector) => {
+        const el = doc.querySelector(selector);
+        const style = getComputedStyle(el);
+        return [
+          selector,
+          el.offsetWidth,
+          el.offsetHeight,
+          style.color,
+          style.fontSize,
+          style.padding,
+          style.backgroundColor,
+          style.gridTemplateColumns,
+        ];
+      }),
+    };
+  });
+}
+
+async function comparePublication(browser, layout, publication) {
+  const { page, ctx, faults } = await setup(browser, layout.width, layout.theme);
+  try {
+    const { card, slug, html } = publication;
+    assert.equal(card.icon, "🎙️");
+    const contents = { [slug]: html.replaceAll("../public/", "./public/") };
+    for (const [file, code] of [
+      ["events-data", "const EVENTS = " + JSON.stringify([card])],
+      ["events-content", "window.EVENT_CONTENT = " + JSON.stringify(contents)],
+    ]) {
+      await page.route("**/public/" + file + ".js", (route) =>
+        route.fulfill({ contentType: "application/javascript", body: code }),
+      );
+    }
+    await page.goto(base);
+    assert.equal(await page.locator(".event-card-icon").textContent(), card.icon);
+    await page.click(".event-card");
+    assert.deepEqual(await eventLayout(page), layout);
+    assert.deepEqual(faults, []);
+  } finally {
+    await ctx.close();
+  }
 }
 async function check(browser, width, theme) {
   const { page, ctx, faults, apiCalls } = await setup(browser, width, theme);
@@ -199,6 +263,24 @@ async function check(browser, width, theme) {
   try {
     await page.goto(base);
     await see("home");
+    assert.ok(
+      await page.locator(".event-card").evaluateAll((cards) =>
+        cards.every((card) => {
+          const source = EVENTS.find(
+            (item) => card.hash === "#event/" + encodeURIComponent(item.href.replace(/\/$/, "")),
+          );
+          const symbol = card.querySelector(".event-card-icon");
+          if (!source?.icon) return !symbol;
+          const style = getComputedStyle(symbol);
+          return (
+            symbol.textContent === source.icon &&
+            !symbol.children.length &&
+            style.backgroundColor === "rgba(0, 0, 0, 0)" &&
+            style.borderRadius === "0px"
+          );
+        }),
+      ),
+    );
     await click("[data-filter=soon]");
     assert.equal(await page.locator("[aria-pressed=true][data-filter=soon]").count(), 1);
     await click("[data-filter=all]");
@@ -267,17 +349,45 @@ async function check(browser, width, theme) {
     await click("[data-action=del]");
     assert.equal(await page.locator("#secs .sec").count(), 5);
     await page.fill('[data-p="meta.title"]', "Cérémonie de la division");
+    await page.fill('[data-p="card.icon"]', "🎙️");
     if (width < 1040) await click(".preview-toggle");
-    await page.frameLocator("#pv").locator(".page h1").filter({ hasText: "Cérémonie" }).waitFor();
+    const preview = page.frameLocator("#pv");
+    await preview.locator(".page h1").filter({ hasText: "Cérémonie" }).waitFor();
+    assert.equal(await page.locator("#pv").getAttribute("sandbox"), "allow-same-origin");
+    assert.equal(await preview.locator("script").count(), 0);
+    if (width >= 1040) {
+      const heading = preview.locator(".page h1");
+      await heading.evaluate(() => window.scrollTo(0, 400));
+      await page.fill('[data-p="meta.title"]', "Cérémonie de la division MRD");
+      await heading.filter({ hasText: "MRD" }).waitFor();
+      assert.equal(await heading.evaluate(() => scrollY), 400);
+      await heading.evaluate(() => window.scrollTo(0, 0));
+      await click("[data-action=expand-preview]");
+      await wait("#preview:modal");
+      await click('[data-width="390"]');
+      assert.equal((await eventLayout(preview)).width, 390);
+      await page.keyboard.press("Escape");
+      await wait("#preview:not(:modal)");
+      await click('[data-width="1280"]');
+    }
+    const layout = await eventLayout(preview);
+    assert.equal(layout.width, width >= 1040 ? 1280 : width);
+    assert.equal(layout.theme, theme);
+    assert.deepEqual(layout.fonts, [["Inter", "loaded"]]);
     if (width < 1040) await page.keyboard.press("Escape");
-    else await click("#preview .icon");
+    else await click("#preview [data-action=toggle-preview]");
+    await page.waitForSelector("#preview", { state: "hidden" });
     await click("#editor-pages-trigger");
     await wait("[data-action=editor-open]");
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("#editor-pages-menu").isVisible(), false);
+    const publication = page.waitForRequest(
+      (r) => r.method() === "POST" && r.url().endsWith("/publish"),
+    );
     await click("#publish");
     await page.waitForSelector("#publish:enabled");
     assert.ok(apiCalls.includes("/publish"));
+    await comparePublication(browser, layout, (await publication).postDataJSON());
     await nav("publications");
     await see("publications");
     await page.setInputFiles("#pub-file", {
@@ -301,6 +411,10 @@ async function check(browser, width, theme) {
     );
     await click("[data-action=p-edit]");
     await wait("#edit .sec");
+    assert.equal(
+      await page.inputValue('[data-p="card.icon"]'),
+      await page.evaluate(() => list[0].icon ?? ""),
+    );
     await see("legacy editor");
     await nav("access");
     await wait(".visit-chart");
@@ -342,6 +456,24 @@ async function check(browser, width, theme) {
     await ctx.close();
   }
 }
+async function checkPreviewRetry(browser) {
+  const { ctx, page, apiCalls } = await setup(browser, 1280, "dark", true);
+  try {
+    await page.route(/\/public\/style\.css/, (route) => route.abort(), { times: 1 });
+    await page.goto(base + "panel/");
+    await page.waitForSelector("[data-action=retry-preview]");
+    await page.click("[data-action=retry-preview]");
+    await page.frameLocator("#pv").locator(".page h1").waitFor();
+    await page.fill('[data-p="meta.title"]', "Nouvelle fiche");
+    const title = page.frameLocator("#pv").locator(".page h1");
+    await title.filter({ hasText: "Nouvelle fiche" }).waitFor();
+    assert.equal(await title.evaluate((el) => getComputedStyle(el.parentElement).display), "grid");
+    assert.ok(!apiCalls.includes("/stats/visit") && !apiCalls.includes("/publish"));
+    console.log("OK preview recovery");
+  } finally {
+    await ctx.close();
+  }
+}
 async function checkRole(browser, role) {
   const { ctx, page, faults } = await setup(browser, 390, "light", true, role);
   try {
@@ -371,6 +503,7 @@ async function checkRole(browser, role) {
       [820, "dark"],
     ])
       await check(browser, width, theme);
+    await checkPreviewRetry(browser);
     for (const role of [1, 2]) await checkRole(browser, role);
     console.log(scans, "accessibility and layout checks passed");
   } finally {
