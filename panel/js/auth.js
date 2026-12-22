@@ -14,87 +14,47 @@ async function signIn(username, password) {
   }
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || 'Connexion refusée (' + r.status + ')');
+  if (!data.token || !data.user) throw new Error('Impossible de démarrer la session.');
   sessionStorage.setItem(KEY.token, data.token);
-  currentUser = data.user;
-  applyProfileAvatar();
-  setLoginFieldsVisible(true);
-  try {
-    applyPermissions();
-    $('#login-screen').hidden = true;
-    $('#login-error').textContent = '';
-    await setTab(localStorage.getItem(KEY.activeTab) || 'edit');
-  } catch (error) {
-    clearLocalSession(error.message || 'Impossible d’initialiser le panel.');
-    throw error;
-  }
+  await enterPanel(data.user);
 }
-async function signOut(show = true) {
+async function enterPanel(user) {
+  currentUser = user;
+  applyPermissions();
+  setPanelVisible(true);
+  $('#login-error').textContent = '';
+  await setTab(MRD.read(KEY.activeTab) || 'edit');
+}
+async function signOut() {
   try {
-    if (sessionStorage.getItem(KEY.token)) await api.post('/auth/logout', {});
+    if (sessionStorage.getItem(KEY.token)) await api.post('/auth/logout');
   } catch {}
-  sessionStorage.removeItem(KEY.token);
-  localStorage.removeItem(KEY.token);
-  currentUser = null;
-  $('#login-screen').hidden = false;
-  $('#login-pass').value = '';
-  closeMenus();
-  if (show) toast('Déconnexion effectuée.', 'ok');
+  clearLocalSession();
+  toast('Déconnexion effectuée.', 'ok');
 }
 function applyPermissions() {
-  const role = currentUser?.role || 'viewer';
-  const canEdit = ['owner', 'admin', 'editor'].includes(role);
-  const profileName = $('#profile-menu-name');
-  if (profileName) profileName.textContent = wsName(currentUser);
-  const profileGrade = $('#profile-menu-grade');
-  if (profileGrade)
-    profileGrade.textContent =
-      (currentUser?.grade || '') + (currentUser?.role ? ' · ' + currentUser.role : '');
+  $('#profile-menu-name').textContent = wsName(currentUser);
+  $('#profile-menu-grade').textContent = currentUser?.grade || '';
   applyProfileAvatar();
-  $$('[data-action="tab"]').forEach((b) => {
-    if (b.dataset.tab === 'logs') b.hidden = !canViewLogs(currentUser);
-    if (b.dataset.tab === 'access') b.hidden = !canManageAccessUser(currentUser);
-  });
-  if (!canEdit) {
-    $('#edit').innerHTML =
-      '<section class="card"><div class="card-body"><h2>Consultation seule</h2><p>Ton compte ne dispose pas des droits de modification.</p></div></section>';
-    $('#edit').hidden = false;
-    $$('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.tab === 'edit'));
-    $$('.panel').forEach((p) => {
-      if (p.id !== 'edit') p.hidden = true;
-    });
-  }
+  $('[data-tab=logs]').hidden = !canViewLogs(currentUser);
+  $('[data-tab=access]').hidden = !canManageAccessUser(currentUser);
 }
 async function restoreSession() {
-  const token = sessionStorage.getItem(KEY.token);
-  if (!token) {
-    setLoginFieldsVisible(true);
-    $('#login-screen').hidden = false;
-    document.body.classList.remove('session-checking');
-    return;
-  }
-
-  setLoginFieldsVisible(false);
-  $('#login-error').textContent = 'Vérification de la session précédente…';
-
   try {
-    const data = await api.post('/auth/me', {});
-    if (!data.user) throw new Error('Le serveur n’a pas renvoyé les informations du compte.');
-    currentUser = data.user;
-    applyProfileAvatar();
-    applyPermissions();
-    setLoginFieldsVisible(true);
-    $('#login-screen').hidden = true;
-    $('#login-error').textContent = '';
-    await setTab(localStorage.getItem(KEY.activeTab) || 'edit');
+    if (!sessionStorage.getItem(KEY.token)) {
+      setPanelVisible(false);
+      return;
+    }
+    const data = await api.post('/auth/me');
+    if (!data.user) throw new Error('Session invalide');
+    await enterPanel(data.user);
   } catch (error) {
-    setLoginFieldsVisible(true);
-    $('#login-screen').hidden = false;
-    if (isSessionExpiredError(error.message)) {
+    if (isSessionExpiredError(error.message))
       clearLocalSession('Ta session a expiré. Reconnecte-toi.');
-    } else {
-      // Une erreur réseau ou serveur temporaire ne doit pas supprimer le jeton.
+    else {
+      setPanelVisible(false);
       $('#login-error').textContent =
-        'Impossible de vérifier la session auprès du serveur. La session locale est conservée ; vérifie la connexion puis recharge le panel.';
+        'Impossible de vérifier la session. Vérifie ta connexion puis recharge la page.';
     }
   } finally {
     document.body.classList.remove('session-checking');
@@ -121,13 +81,16 @@ document.addEventListener('click', async (e) => {
   if (
     !e.target.closest('.pages-dropdown') &&
     !e.target.closest('.profile-dropdown') &&
-    !e.target.closest('.save-dropdown') &&
+    !e.target.closest('.file-dropdown') &&
     !e.target.closest('.editor-pages-dropdown')
   )
     closeMenus();
   const el = e.target.closest('[data-action]');
   if (!el) return;
-  if (el.closest('summary')) e.preventDefault();
+  if (el.closest('#file-menu')) {
+    closeMenus();
+    $('#file-trigger').focus();
+  }
   const row = el.closest('[data-i]');
   try {
     await actions[el.dataset.action]?.(el, row ? +row.dataset.i : -1);
@@ -146,11 +109,11 @@ document.addEventListener('input', (e) => {
       ev.slug = slugify(value);
       $('[data-p="slug"]').value = ev.slug;
     }
+    if (t.dataset.p === 'slug' || t.dataset.p === 'meta.title') updateEventSaveAction();
   } else if (t.dataset.s) {
     const box = t.closest('.sec'),
       s = ev.sections[+box.dataset.i];
     s[t.dataset.s] = value;
-    $('.sec-icon', box).textContent = s.icon;
     $('.sec-title b', box).textContent = s.title || 'Sans titre';
   } else return;
   refresh();
@@ -161,7 +124,9 @@ document.addEventListener('change', (e) => {
     const box = e.target.closest('.sec');
     const section = ev.sections[+box.dataset.i];
     if (section && e.target.value !== 'html') section.legacyWholeSection = false;
+    const i = box.dataset.i;
     renderSections();
+    $('.sec[data-i="' + i + '"] [data-s=type]')?.focus({ preventScroll: true });
     refresh();
   }
 });
@@ -170,8 +135,8 @@ document.addEventListener(
   'toggle',
   (e) => {
     const d = e.target;
-    if (d.classList.contains('sec') && ev.sections[+d.dataset.i])
-      ev.sections[+d.dataset.i]._c = !d.open;
+    if (d.matches('.sec > details') && ev?.sections[+d.parentElement.dataset.i])
+      ev.sections[+d.parentElement.dataset.i]._c = !d.open;
   },
   true,
 );
@@ -277,14 +242,6 @@ avatarInput.onchange = (e) => {
   e.target.value = '';
   acceptAvatarFile(file);
 };
-document.addEventListener('click', (e) => {
-  const button = e.target.closest('[data-file-browse]');
-  if (button) {
-    e.preventDefault();
-    e.stopPropagation();
-    document.getElementById(button.dataset.fileBrowse)?.click();
-  }
-});
 document.addEventListener('submit', async (e) => {
   if (e.target.id !== 'change-password-form') return;
   e.preventDefault();
@@ -316,6 +273,8 @@ document.addEventListener('submit', async (e) => {
   e.preventDefault();
   const form = new FormData(e.target);
   const payload = Object.fromEntries(form.entries());
+  const submit = e.target.querySelector('button[type=submit]');
+  submit.disabled = true;
   try {
     await api.post('/users/create', payload);
     e.target.reset();
@@ -323,5 +282,7 @@ document.addEventListener('submit', async (e) => {
     await renderAccess();
   } catch (err) {
     toast(err.message, 'err');
+  } finally {
+    submit.disabled = false;
   }
 });

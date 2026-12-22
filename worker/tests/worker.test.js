@@ -191,11 +191,80 @@ test("saving a member profile reloads a valid workspace section instead of leavi
 test("event save publishes only the generated page content and uses one context-aware action", async () => {
   const source = await readFile(new URL("../../panel/js/editor.js", import.meta.url), "utf8");
   const html = await readFile(new URL("../../panel/index.html", import.meta.url), "utf8");
+  const view = await readFile(new URL("../../panel/js/editor-view.js", import.meta.url), "utf8");
   assert.match(source, /const isPublishedEvent =/);
   assert.match(source, /published \? 'Enregistrer' : 'Enregistrer & poster'/);
   assert.match(source, /html: eventContentForPublication\(ev\)/);
   assert.match(source, /document\.querySelector\('\.page'\)/);
   assert.match(source, /return content\.outerHTML;/);
-  assert.match(html, /id="publish" data-action="publish">Enregistrer & poster<\/button>/);
-  assert.match(html, /id="save-menu-trigger"[^>]*hidden/);
+  assert.match(view, /id="publish" data-action="publish">Enregistrer & poster<\/button>/);
+  assert.equal((html + view).match(/data-action="publish"/g)?.length, 1);
+  assert.doesNotMatch(html + view, /id="save-menu(-trigger)?"/);
+});
+
+test("rolling visitors stay distinct across hours and sites and include partial boundary hours", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec("CREATE TABLE visit_events(site TEXT, visitor_hash TEXT, seen_at INTEGER)");
+    const insert = db.prepare("INSERT INTO visit_events VALUES(?,?,?)");
+    const hour = 3600000,
+      now = Date.UTC(2026, 11, 21, 21, 15);
+    const visitors = [
+      ["portal", "a", 0],
+      ["portal", "a", 1000],
+      ["portal", "a", hour],
+      ["portal", "b", 24 * hour],
+      ["portal", "c", 24 * hour + 1],
+      ["portal", "d", 48 * hour],
+      ["portal", "e", 72 * hour],
+      ["portal", "f", 72 * hour + 1],
+      ["panel", "a", 0],
+    ];
+    for (const [site, id, elapsed] of visitors) insert.run(site, id, now - elapsed);
+    const code = workerSource.slice(
+      workerSource.indexOf("async function visitSummary("),
+      workerSource.indexOf("export default {"),
+    );
+    const summary = runInNewContext(code + "\nvisitSummary");
+    const adapter = {
+      prepare(sql) {
+        return {
+          bind(...args) {
+            return { results: db.prepare(sql).all(...args) };
+          },
+        };
+      },
+      batch(statements) {
+        return statements;
+      },
+    };
+    const { portal, panel } = await summary(adapter, now);
+    assert.deepEqual([portal.h24, portal.h48, portal.h72], [2, 4, 5]);
+    assert.deepEqual([panel.h24, panel.h48, panel.h72], [1, 1, 1]);
+    assert.equal(portal.hourly.length, 72);
+    for (const [site, stats] of Object.entries({ portal, panel })) {
+      stats.hourly.forEach(({ time, count }, i) => {
+        assert.equal(time, Math.floor(now / hour) * hour - (71 - i) * hour);
+        const expected = new Set(
+          visitors
+            .filter(
+              ([s, , elapsed]) =>
+                s === site && now - elapsed >= time && now - elapsed < time + hour,
+            )
+            .map(([, id]) => id),
+        );
+        assert.equal(count, expected.size);
+      });
+    }
+    db.exec("DELETE FROM visit_events");
+    const empty = await summary(adapter, now);
+    assert.equal(empty.panel.h72, 0);
+    assert.equal(
+      empty.portal.hourly.every((p) => p.count === 0),
+      true,
+    );
+  } finally {
+    db.close();
+  }
 });

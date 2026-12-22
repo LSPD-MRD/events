@@ -1,0 +1,382 @@
+// Use BROWSER=webkit to run the same suite in WebKit. See docs/audit-interface.md.
+// All network requests are intercepted. No real user, publication or API is used.
+const engine = require("playwright")[process.env.BROWSER || "chromium"],
+  fs = require("node:fs"),
+  path = require("node:path");
+const assert = require("node:assert/strict");
+const root = path.resolve(__dirname, "..");
+const today = new Date(),
+  date = today.toLocaleDateString("sv-SE"),
+  members = [
+    "Commanding Officer",
+    "Assistant Commanding Officer",
+    "Expert Officer",
+    "Certified Officer",
+    "Certified Officer",
+  ].map((grade, i) => ({
+    id: i + 1,
+    username: ["alex.durand", "amelie.martin", "benedict.dupont", "julia.hart", "max.valor"][i],
+    role: ["owner", "admin", "editor", "editor", "editor"][i],
+    displayFirstName: ["Alex", "Amélie", "Bénédict", "Julia", "Max"][i],
+    displayLastName: ["Durand", "Martin", "Dupont", "Hart", "Valor"][i],
+    grade,
+    active: true,
+    accreditations:
+      i === 0
+        ? ["Interagency", "Media Relations", "Community Affairs", "Public Information"]
+        : ["Media Relations"],
+    last_login_at: Date.now(),
+  }));
+const example = {
+  id: "a",
+  title: "Opération de communication à Vespucci",
+  date,
+  time: "20:15",
+  location: "Vespucci Police Station",
+  description: "Rendez-vous au briefing pour la répartition des équipes.",
+  signups: [{ userId: 1 }, { userId: 3 }],
+};
+const workspace = {
+  roster: {
+    1: {
+      arrivalDate: "2026-01-15",
+      promotionDate: "2026-01-29",
+      publicNotes: "Disponible à partir de 21 h pour les validations.",
+    },
+  },
+  calendar: [
+    example,
+    { ...example, id: "b", title: "Réunion hebdomadaire", time: "22:00", signups: [] },
+  ],
+  tasks: [
+    {
+      id: "one",
+      title: "Préparer le compte rendu de cérémonie",
+      description: "Sélectionner les photos et faire valider le communiqué.",
+      dueDate: date,
+      progress: { 1: { status: "doing" } },
+    },
+    { id: "two", title: "Planifier la prochaine séance photo", assignedTo: 2, progress: {} },
+  ],
+};
+const stats = Object.fromEntries(
+  ["panel", "portal"].map((k, j) => [
+    k,
+    {
+      hourly: Array.from({ length: 72 }, (_, i) => ({
+        time: (Math.floor(Date.now() / 3600000) - i) * 3600000,
+        count: (i * 17 + j * 3) % 11,
+      })),
+    },
+  ]),
+);
+const base = "https://mrd.test/events/";
+async function setup(browser, width = 390, theme = "dark", login = false, role = 0) {
+  const ctx = await browser.newContext({
+    viewport: { width, height: width < 600 ? 844 : 920 },
+    isMobile: width < 600,
+    hasTouch: width < 600,
+    locale: "fr-FR",
+    reducedMotion: "reduce",
+  });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(5000);
+  const faults = [],
+    apiCalls = [];
+  page.on("console", (msg) => {
+    if (msg.type() === "error") faults.push(msg.text());
+  });
+  page.on("pageerror", (err) => faults.push(err.message));
+  await page.route("**/*", async (r) => {
+    const u = new URL(r.request().url()),
+      p = u.pathname;
+    if (u.protocol === "blob:") return r.continue();
+    if (u.host.endsWith(".workers.dev")) {
+      if (r.request().method() === "POST") apiCalls.push(p);
+      const payload =
+        {
+          "/auth/me": { user: members[role] },
+          "/auth/login": { token: "test", user: members[role] },
+          "/workspace/get": {
+            workspace,
+            members,
+            canManageRoster: role === 0,
+            canManageCalendar: role < 2,
+            canManageTasks: role < 2,
+          },
+          "/logs/list": {
+            logs: [
+              {
+                actor_username: "alex.durand",
+                actor_grade: "Commanding Officer",
+                action: "PUBLICATION_CREATE",
+                created_at: Date.now(),
+                target: "ceremonie-vespucci-police-station-20-12-26-mv2390525",
+              },
+            ],
+          },
+          "/stats/summary": { stats, updatedAt: Date.now() },
+          "/users/list": { users: members },
+        }[p] || {};
+      return r.fulfill({
+        json: payload,
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization",
+          "Access-Control-Allow-Methods": "POST, OPTIONS",
+        },
+      });
+    }
+    if (u.origin !== new URL(base).origin) return r.abort();
+    const file = path.resolve(
+      root,
+      decodeURIComponent(p.slice(8)) + (p.endsWith("/") ? "index.html" : ""),
+    );
+    if (!file.startsWith(root + path.sep) || !fs.existsSync(file)) {
+      faults.push("404 " + p);
+      return r.fulfill({ status: 404, body: "" });
+    }
+    return r.fulfill({ path: file });
+  });
+  await page.addInitScript(
+    ({ theme, login }) => {
+      if (window.top !== window) return;
+      localStorage.setItem("mrd-theme", theme);
+      if (login) sessionStorage.setItem("mrdpanel-session", "test");
+    },
+    { theme, login },
+  );
+  return { page, ctx, faults, apiCalls };
+}
+
+let scans = 0;
+async function audit(page, label) {
+  if (!(await page.evaluate(() => !!window.axe))) await page.evaluate(require("axe-core").source);
+  await page.evaluate(() => document.fonts.ready);
+  const result = await page.evaluate(async () => {
+    const flags = await axe.run(document, {
+      iframes: false,
+      runOnly: {
+        type: "tag",
+        values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"],
+      },
+      resultTypes: ["violations"],
+    });
+    return {
+      violations: flags.violations.map((v) => [v.id, v.nodes.slice(0, 2).map((n) => n.target)]),
+      overflow: document.documentElement.scrollWidth > innerWidth,
+      clipped: [
+        ...document.querySelectorAll(
+          "button,h1,h2,h3,.card,.panel,.row-item,.ws-member-card,dialog",
+        ),
+      ]
+        .filter((el) => el.clientWidth && el.scrollWidth - el.clientWidth > 2)
+        .map((el) => el.outerHTML.slice(0, 100)),
+      emoji: /[\p{Extended_Pictographic}]/u.test(document.body.innerText),
+    };
+  });
+  assert.deepEqual(
+    result,
+    { violations: [], overflow: false, clipped: [], emoji: false },
+    label + " " + JSON.stringify(result),
+  );
+  scans++;
+}
+async function check(browser, width, theme) {
+  const { page, ctx, faults, apiCalls } = await setup(browser, width, theme);
+  const see = async (name) => {
+    await audit(page, width + " " + name);
+    assert.deepEqual(await page.locator(".toast.err").allTextContents(), []);
+    assert.deepEqual(faults, []);
+  };
+  const click = async (selector) => page.locator(selector).first().click();
+  const wait = async (selector) => page.locator(selector).first().waitFor({ state: "visible" });
+  const nav = async (tab) => {
+    if (await page.locator("#pages-trigger").isVisible()) await click("#pages-trigger");
+    await click('[data-tab="' + tab + '"]');
+    await wait("#" + tab + ":not([aria-busy]) h1");
+  };
+  try {
+    await page.goto(base);
+    await see("home");
+    await click("[data-filter=soon]");
+    assert.equal(await page.locator("[aria-pressed=true][data-filter=soon]").count(), 1);
+    await click("[data-filter=all]");
+    await click(".event-card");
+    await wait("#back-events");
+    const hash = new URL(page.url()).hash;
+    await see("event");
+    await click("#back-events");
+    await wait(".event-card");
+    const links = await page
+      .locator(".event-card")
+      .evaluateAll((cards) => cards.map((a) => a.hash));
+    for (const hash of links.slice(1)) {
+      await page.goto(base + hash);
+      await wait("#event-content .page");
+      await see(hash);
+      await click("#back-events");
+      await wait(".event-card");
+    }
+    await page.locator("[data-space=events]").focus();
+    await page.keyboard.press("ArrowRight");
+    await wait(".publication-thumb");
+    await see("documents");
+    await click(".publication-thumb");
+    await see("publication dialog");
+    await page.keyboard.press("Escape");
+    assert.equal(
+      await page.evaluate(() => document.activeElement.matches(".publication-thumb")),
+      true,
+    );
+    await page.goto(base + hash);
+    await wait("#event-content .page");
+    await page.reload();
+    await wait("#event-content .page");
+    await click("#back-events");
+    await wait(".event-card");
+    await page.goto(base + "panel/");
+    await see("login");
+    assert.equal(await page.locator("#pv").getAttribute("srcdoc"), null);
+    await click("#login-submit");
+    await wait("#login-user[aria-invalid=true]");
+    await page.fill("#login-user", "test");
+    await page.fill("#login-pass", "testing-only");
+    await click("#login-submit");
+    await wait("#edit:not([aria-busy]) h1");
+    await see("editor");
+    if (width === 320) {
+      await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+      const fits = await page
+        .locator(".editor-tools")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+      assert.ok(fits, "The event toolbar must reflow at 200% text size.");
+      await page.evaluate(() => (document.documentElement.style.fontSize = ""));
+    }
+    await click("#file-trigger");
+    await click("[data-action=sample]");
+    await wait("#secs .sec");
+    await see("blocks");
+    await click("[data-action=seg][data-value=soon]");
+    assert.equal(
+      await page.locator("[data-action=seg][aria-pressed=true]").getAttribute("data-value"),
+      "soon",
+    );
+    await click("[data-action=dup]");
+    assert.equal(await page.locator("#secs .sec").count(), 6);
+    await click("[data-action=del]");
+    assert.equal(await page.locator("#secs .sec").count(), 5);
+    await page.fill('[data-p="meta.title"]', "Cérémonie de la division");
+    if (width < 1040) await click(".preview-toggle");
+    await page.frameLocator("#pv").locator(".page h1").filter({ hasText: "Cérémonie" }).waitFor();
+    if (width < 1040) await page.keyboard.press("Escape");
+    else await click("#preview .icon");
+    await click("#editor-pages-trigger");
+    await wait("[data-action=editor-open]");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#editor-pages-menu").isVisible(), false);
+    await click("#publish");
+    await page.waitForSelector("#publish:enabled");
+    assert.ok(apiCalls.includes("/publish"));
+    await nav("publications");
+    await see("publications");
+    await page.setInputFiles("#pub-file", {
+      name: "exemple.webp",
+      mimeType: "image/webp",
+      buffer: fs.readFileSync(path.join(root, "public/mrd.webp")),
+    });
+    await wait("#pub-preview img");
+    await click("#pub-file-clear");
+    await click(".publication-delete");
+    await see("confirmation");
+    await click(".confirm-dialog button[value=cancel]");
+    assert.ok(!apiCalls.includes("/publication/delete"));
+    await nav("portal");
+    await see("portal");
+    const key = await page.locator("[data-category-row]").first().getAttribute("data-category-row");
+    await click('[data-delta="1"]');
+    assert.equal(
+      await page.locator("[data-category-row]").nth(1).getAttribute("data-category-row"),
+      key,
+    );
+    await click("[data-action=p-edit]");
+    await wait("#edit .sec");
+    await see("legacy editor");
+    await nav("access");
+    await wait(".visit-chart");
+    await click('[data-hours="72"]');
+    await click(".accreditation-add");
+    await see("access");
+    await nav("logs");
+    await see("logs");
+    await nav("effectif");
+    await click(".ws-edit-details summary");
+    await see("division");
+    await click(".ws-tab[data-ws-tab=calendar]");
+    await see("calendar");
+    await click("[data-ws-action=view-event]:visible");
+    await see("appointment");
+    await click("[data-ws-action=edit-event]");
+    await click("[data-ws-action=cancel-form]");
+    await click("[data-ws-action=new-event]");
+    assert.equal(await page.locator("#ws-event-form [name=title]").inputValue(), "");
+    await see("new appointment");
+    await click("#ws-event-form button[type=submit]");
+    await wait("#ws-event-form [aria-invalid=true]");
+    await click(".ws-tab[data-ws-tab=tasks]");
+    await click("[data-ws-action=new-task]");
+    await click(".ws-report summary");
+    await see("tasks");
+    await click("#profile-trigger");
+    await click("[data-tab=profile]");
+    await see("profile");
+    await click("#theme-toggle");
+    assert.notEqual(await page.locator("html").getAttribute("data-theme"), theme);
+    await click("#profile-trigger");
+    await click("[data-action=logout]");
+    await wait("#login-screen");
+    await see("logout");
+    assert.deepEqual(faults, []);
+    console.log("OK", width, theme);
+  } finally {
+    await ctx.close();
+  }
+}
+async function checkRole(browser, role) {
+  const { ctx, page, faults } = await setup(browser, 390, "light", true, role);
+  try {
+    await page.goto(base + "panel/");
+    await page.waitForSelector("#edit h1");
+    await page.click("#pages-trigger");
+    for (const tab of ["access", "logs"])
+      assert.equal(await page.locator("[data-tab=" + tab + "]").isVisible(), role === 1);
+    await page.click("[data-tab=effectif]");
+    await page.waitForSelector(".ws-tabs");
+    assert.equal(await page.locator(".ws-roster-form").count(), 0);
+    await page.click(".ws-tab[data-ws-tab=calendar]");
+    assert.equal(await page.locator("[data-ws-action=new-event]").isVisible(), role === 1);
+    assert.deepEqual(faults, []);
+    console.log("OK", members[role].role);
+  } finally {
+    await ctx.close();
+  }
+}
+(async () => {
+  const browser = await engine.launch({ executablePath: process.env.BROWSER_PATH || undefined });
+  try {
+    for (const [width, theme] of [
+      [390, "dark"],
+      [1440, "light"],
+      [320, "light"],
+      [820, "dark"],
+    ])
+      await check(browser, width, theme);
+    for (const role of [1, 2]) await checkRole(browser, role);
+    console.log(scans, "accessibility and layout checks passed");
+  } finally {
+    await browser.close();
+  }
+})().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});
