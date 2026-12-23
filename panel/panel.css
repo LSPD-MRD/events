@@ -470,6 +470,15 @@ select {
   ::picker(select) {
     appearance: base-select;
   }
+  select {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background-image: none;
+    padding-inline-end: 12px;
+  }
   select:open {
     border-color: var(--focus);
   }
@@ -509,8 +518,15 @@ select {
     background: var(--raised);
   }
   select::picker-icon {
-    display: none;
+    content: '';
+    display: block;
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    margin-inline-start: auto;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23758090' stroke-width='2'%3E%3Cpath d='m5 7 5 5 5-5'/%3E%3C/svg%3E") center / contain no-repeat;
   }
+  select:open::picker-icon { transform: rotate(180deg); }
 }
 input[type="checkbox"] {
   accent-color: var(--blue);
