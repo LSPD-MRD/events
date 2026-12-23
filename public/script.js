@@ -115,16 +115,17 @@
     back.focus({ preventScroll: true });
   }
   function card(p, category) {
-    const title = esc(text(p.title) || 'Publication MRD'),
+    const title = esc(String(p.title ?? '').trim() || 'Publication MRD'),
       file = esc(encodeURI(p.file));
     return `<article class="publication-card">
       <button type="button" class="publication-thumb" data-preview="${esc(p.id)}" aria-haspopup="dialog" aria-label="Aperçu de ${title}">
         ${p.mime === 'application/pdf' ? `<span aria-hidden="true">${icon('file')} PDF</span>` : `<img src="${file}" alt="" loading="lazy" decoding="async">`}
+        <span class="preview-hint" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></span>
       </button>
       <div class="publication-copy">
         <div class="publication-meta"><span class="publication-label">${esc(titles[p.kind] || text(category.name))}</span>${p.date ? `<span>${esc(formatPublicationDate(p.date))}</span>` : ''}</div>
         <h3>${title}</h3>
-        ${p.summary ? `<p>${esc(text(p.summary))}</p>` : ''}
+        ${p.summary ? `<p>${esc(p.summary)}</p>` : ''}
         <a href="${file}" target="_blank" rel="noopener">Ouvrir le document <span class="sr-only">${title} (nouvel onglet)</span>${icon('open')}</a>
       </div>
     </article>`;
@@ -141,7 +142,7 @@
     if (!trigger) return;
     const pub = pubs.find((item) => String(item.id) === trigger.dataset.preview);
     if (!pub) return;
-    const title = text(pub.title) || 'Publication MRD';
+    const title = String(pub.title ?? '').trim() || 'Publication MRD';
     dialog.querySelector('h2').textContent = title;
     dialog.querySelector('a').href = pub.file;
     const pdf = pub.mime === 'application/pdf';
