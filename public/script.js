@@ -15,14 +15,6 @@
       /[&<>"']/g,
       (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
     );
-  const cleanHtml = (value) =>
-    window.DOMPurify && typeof value === 'string'
-      ? window.DOMPurify.sanitize(value, {
-          USE_PROFILES: { html: true },
-          FORBID_TAGS: ['style', 'form', 'meta', 'link', 'base', 'iframe', 'object', 'embed'],
-          FORBID_ATTR: ['srcdoc', 'formaction'],
-        })
-      : '';
   const formatter = new Intl.DateTimeFormat('fr-FR', {
     day: 'numeric',
     month: 'long',
@@ -77,11 +69,13 @@
       const cards = items
         .map(
           (e) => `<a class="event-card" href="#event/${encodeURIComponent(slug(e))}">
-        <span class="event-copy">
-          ${e.date ? `<span class="event-date">${esc(text(e.date))}</span>` : ''}
-          <strong>${esc(text(e.title) || 'Événement MRD')}</strong>
-          <span class="event-desc">${esc(text(e.desc) || 'Informations à venir.')}</span>
-        </span><span class="round-btn">${icon('next')}</span>
+        <span class="event-heading">
+          ${e.icon?.trim() ? `<span class="event-card-icon" aria-hidden="true">${esc(e.icon.trim())}</span>` : ''}
+          <strong>${esc(e.title || 'Événement MRD')}</strong>
+          ${icon('next')}
+        </span>
+        <span class="event-desc">${esc(e.desc || 'Informations à venir.')}</span>
+        ${e.date ? `<span class="event-date">${icon('calendar')}${esc(e.date)}</span>` : ''}
       </a>`,
         )
         .join('');
@@ -109,18 +103,9 @@
       data[key] ||
       data[Object.keys(data).find((k) => k.toLowerCase() === key.toLowerCase())] ||
       ev.content;
-    content.innerHTML =
-      cleanHtml(
-        typeof html === 'string'
-          ? html.replaceAll('./public/Logo MRD V2.png', './public/mrd.webp')
-          : html,
-      ) ||
-      `<article class="page"><div class="header"><h1>${esc(text(ev.title))}</h1><p>${esc(text(ev.desc) || 'Informations à venir.')}</p></div></article>`;
-    MRD.cleanEventCopy(content);
-    content.querySelectorAll('img.header-logo').forEach((img) => {
-      if (/\/(?:Logo(?:%20| )MRD(?:%20| )V2\.png|mrd\.webp)$/i.test(img.getAttribute('src') || ''))
-        img.src = './public/mrd.webp';
-    });
+    if (!MRD.renderEvent(content, html)) {
+      content.innerHTML = `<article class="page"><div class="header"><h1>${esc(text(ev.title))}</h1><p>${esc(text(ev.desc) || 'Informations à venir.')}</p></div></article>`;
+    }
     document.title = text(ev.title) + ' · MRD';
     document.body.classList.add('event-view');
     root.hidden = true;
@@ -166,13 +151,32 @@
     media.replaceChildren(node);
     dialog.showModal();
   });
+  const categoryNav = $('#category-nav');
+  const categoryTrigger = $('#category-trigger');
+  const categoryName = $('#category-name');
+  const choices = MRD.createMenuSheet('categories');
+  choices.title.textContent = 'Rubriques';
+  categoryTrigger.insertAdjacentHTML('beforeend', icon('down'));
+  categoryTrigger.addEventListener('click', () => choices.dialog.showModal());
   for (const category of categories) {
     const { id } = category;
     const button = document.createElement('button');
     button.dataset.space = id;
     button.id = 'tab-' + id;
     button.setAttribute('role', 'tab');
-    button.textContent = text(category.name);
+    const label = document.createElement('span');
+    label.textContent = text(category.name);
+    button.append(label);
+    const option = document.createElement('button');
+    option.dataset.category = id;
+    option.textContent = label.textContent;
+    option.insertAdjacentHTML('beforeend', icon('check'));
+    option.addEventListener('click', () => {
+      activate(id);
+      choices.dialog.close();
+      categoryTrigger.focus({ preventScroll: true });
+    });
+    choices.body.append(option);
     tabs.append(button);
     const space = id === 'events' ? $('#space-events') : document.createElement('section');
     space.id = 'space-' + id;
@@ -184,21 +188,59 @@
     if (id !== 'events') {
       space.innerHTML =
         '<div class="section-head"><div><h2></h2></div></div><div class="publication-grid"></div>';
-      tabs.parentElement.append(space);
+      $('#catalogue').append(space);
     }
     space.querySelector('h2').textContent = button.textContent;
     panels.set(id, space);
     button.addEventListener('click', () => activate(id));
   }
   if (!visible.length) {
-    tabs.hidden = true;
-    tabs.insertAdjacentHTML(
+    categoryNav.hidden = true;
+    categoryNav.insertAdjacentHTML(
       'afterend',
       '<p class="empty-state">Aucune rubrique disponible pour le moment.</p>',
     );
     return;
   }
+  // A single visible category already has its own heading.
+  if (visible.length === 1) {
+    categoryNav.hidden = true;
+    const space = panels.get(visible[0]);
+    space.removeAttribute('role');
+    space.removeAttribute('aria-labelledby');
+    space.removeAttribute('tabindex');
+  }
+  // Measure the real label widths, including custom categories and font zoom.
+  // Keep the tab strip measurable even when the compact control is shown.
+  const compact = matchMedia('(max-width: 700px)');
+  function fitCategories() {
+    if (!categoryNav.clientWidth) return;
+    const collapsed = compact.matches || tabs.offsetWidth > categoryNav.clientWidth;
+    if (collapsed === categoryNav.classList.contains('compact')) return;
+    const focused = categoryNav.contains(document.activeElement) || choices.dialog.open;
+    if (choices.dialog.open) choices.dialog.close();
+    categoryNav.classList.toggle('compact', collapsed);
+    for (const [id, space] of panels) {
+      if (collapsed) {
+        space.removeAttribute('role');
+        space.removeAttribute('aria-labelledby');
+        space.removeAttribute('tabindex');
+      } else {
+        space.setAttribute('role', 'tabpanel');
+        space.setAttribute('aria-labelledby', 'tab-' + id);
+        space.tabIndex = 0;
+      }
+    }
+    if (focused)
+      (collapsed ? categoryTrigger : tabs.querySelector('[aria-selected=true]'))?.focus();
+  }
   function activate(id, save = true) {
+    for (const option of choices.body.children) {
+      if (option.dataset.category === id) {
+        option.setAttribute('aria-current', 'page');
+        categoryName.textContent = option.textContent;
+      } else option.removeAttribute('aria-current');
+    }
     for (const button of tabs.children) {
       const active = button.dataset.space === id;
       button.tabIndex = active ? 0 : -1;
@@ -227,6 +269,11 @@
   });
   const saved = read('mrd-portal-space');
   activate(visible.includes(saved) ? saved : visible[0], false);
+  fitCategories();
+  const resizeCategories = new ResizeObserver(() => requestAnimationFrame(fitCategories));
+  resizeCategories.observe(tabs);
+  resizeCategories.observe(categoryNav);
+  compact.addEventListener('change', fitCategories);
   if (panels.has('events')) renderEvents();
   back.insertAdjacentHTML('afterbegin', icon('back'));
   root.addEventListener('click', (e) => {

@@ -1,5 +1,10 @@
 const actions = {
-  tab: (el) => setTab(el.dataset.tab),
+  tab: (el) => {
+    if (!el.hasAttribute('aria-current')) return setTab(el.dataset.tab);
+    closeMenus();
+    window.scrollTo(0, 0);
+    $('#workspace').focus({ preventScroll: true });
+  },
   'logs-refresh': () => renderLogs(),
   'toggle-pages': () => toggleMenu($('#pages-trigger')),
   'toggle-file': () => toggleMenu($('#file-trigger')),
@@ -20,13 +25,11 @@ const actions = {
     const index = Number(el.dataset.index);
     if (!Number.isInteger(index) || !list[index])
       return toast('Cette page n’est plus disponible dans la liste.', 'err');
-    $('#editor-pages-menu').hidden = true;
-    $('#editor-pages-trigger').setAttribute('aria-expanded', 'false');
+    closeMenus();
     await actions['p-edit'](el, index);
   },
   'editor-new': () => {
-    $('#editor-pages-menu').hidden = true;
-    $('#editor-pages-trigger').setAttribute('aria-expanded', 'false');
+    closeMenus();
     load({});
     $('[data-p="meta.title"]')?.focus();
   },
@@ -34,9 +37,11 @@ const actions = {
   'choose-avatar': () => $('#avatar-file').click(),
 
   device: (el) => {
-    $('#device-frame').style.width = el.dataset.width;
     markActive(el);
+    resizePreview();
   },
+  'expand-preview': () => toggleExpandedPreview(),
+  'retry-preview': () => schedulePreview(),
   'toggle-preview': () => setPreview($('#preview').hidden),
   sample: () => load(structuredClone(SAMPLE)),
   import: () => $('#file').click(),
@@ -87,7 +92,7 @@ const actions = {
       const draftResult = await api.post('/draft/load', { slug });
       if (draftResult.found && draftResult.config) {
         const saved = JSON.parse(draftResult.config);
-        load({ ...saved, slug });
+        load({ ...saved, slug, card: { icon: entry.icon || '', ...saved.card } });
         await setTab('edit');
         toast(
           'Brouillon chargé. Clique sur « Enregistrer » pour mettre à jour la page publique.',
@@ -121,10 +126,9 @@ const actions = {
     const pageRoot = doc.querySelector('.page');
     if (pageRoot) MRD.cleanEventCopy(pageRoot);
     if (!pageRoot) throw new Error('La fiche historique n’a pas de structure reconnue.');
-    const title =
-      doc.querySelector('.header h1')?.textContent?.trim().replace(/\s+/g, ' ') ||
-      entry.title ||
-      '';
+    const heading = pageRoot.querySelector('.header h1');
+    heading?.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
+    const title = heading?.textContent.trim() || entry.title || '';
     const date = doc.querySelector('.date-banner')?.textContent?.trim() || entry.date || '';
     const badge =
       doc.querySelector('.badge')?.textContent?.trim() || 'LSPD · Vespucci Police Station';
@@ -155,6 +159,7 @@ const actions = {
       },
       card: {
         status: entry.status || 'soon',
+        icon: entry.icon || '',
         title: entry.title || title,
         desc: entry.desc || '',
         date: entry.date || '',
@@ -289,7 +294,10 @@ const actions = {
     await api.post('/ping', {});
     toast('Serveur accessible.', 'ok');
   },
-  logout: () => signOut(),
+  logout: () => {
+    closeMenus();
+    return signOut();
+  },
   'user-disable': async (el) => {
     if (
       !(await confirmDialog('Ce compte ne pourra plus se connecter tant qu’il sera désactivé.', {

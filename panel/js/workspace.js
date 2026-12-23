@@ -698,6 +698,10 @@ async function wsReload(section = wsSection) {
 document.addEventListener('click', async (e) => {
   const tab = e.target.closest('[data-ws-tab]');
   if (tab) {
+    if (tab.hasAttribute('aria-current')) {
+      window.scrollTo(0, 0);
+      return;
+    }
     wsSection = tab.dataset.wsTab;
     MRD.remember(WS_SECTION_KEY, wsSection);
     renderWorkspace();

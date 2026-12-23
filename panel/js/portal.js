@@ -3,7 +3,7 @@ function renderPortal(origin, index) {
     draftDescription = $('#p-category-description')?.value || '';
   const categoryControls = canManageAccessUser(currentUser)
     ? `
-    <section class="card portal-category-card">
+    <section class="card portal-category-card" id="portal-categories">
       <header class="card-head"><h2>Catégories du portail public</h2><p>Les flèches permettent de modifier l’ordre des rubriques.</p></header>
       <div class="card-body portal-category-list" id="portal-category-list">${portalSettings.order
         .map((key, i) => {
@@ -36,7 +36,7 @@ function renderPortal(origin, index) {
   $('#portal').innerHTML = `
     <section class="page-intro"><h1>Portail public</h1></section>
     ${categoryControls}
-    <section class="card">
+    <section class="card" id="portal-events">
       <header class="card-head"><h2>Événements</h2><p>Statut et ordre des cartes d’événements sur le portail.</p></header>
       <div class="card-body">${
         list
@@ -70,10 +70,14 @@ function renderPortal(origin, index) {
           .join('') || '<p class="empty">Aucun événement.</p>'
       }</div>
     </section>
-    <div class="actions">
+    <div class="actions" id="portal-actions">
       <button class="btn primary" data-action="p-save">Enregistrer les événements</button>
       <button class="btn" data-action="p-download">Télécharger events-data.js</button>
     </div>`;
+  panelSections($('#portal'), [
+    ['portal-categories', 'Catégories'],
+    ['portal-events', 'Événements', 'portal-actions'],
+  ]);
   const categoryList = $('#portal-category-list');
   if (Number.isInteger(index)) {
     const row = $('.row-item[data-i="' + index + '"]');

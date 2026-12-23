@@ -92,7 +92,10 @@ const clearLocalSession = (message = '') => {
   $('#pv').removeAttribute('srcdoc');
   $$('dialog[open]').forEach((node) => node.close());
   releasePublicationPreview();
-  $$('.panel').forEach((p) => p.replaceChildren());
+  $$('.panel').forEach((p) => {
+    p.replaceChildren();
+    delete p.dataset.section;
+  });
   avatarObserver?.disconnect();
   avatarDataCache.clear();
   applyProfileAvatar();

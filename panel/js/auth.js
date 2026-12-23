@@ -78,13 +78,7 @@ $('#login-form').addEventListener('submit', async (e) => {
 });
 
 document.addEventListener('click', async (e) => {
-  if (
-    !e.target.closest('.pages-dropdown') &&
-    !e.target.closest('.profile-dropdown') &&
-    !e.target.closest('.file-dropdown') &&
-    !e.target.closest('.editor-pages-dropdown')
-  )
-    closeMenus();
+  if (outsideMenu(e.target)) closeMenus();
   const el = e.target.closest('[data-action]');
   if (!el) return;
   if (el.closest('#file-menu')) {
@@ -140,11 +134,6 @@ document.addEventListener(
   },
   true,
 );
-
-window.addEventListener('message', (e) => {
-  if (e.source === $('#pv').contentWindow && typeof e.data === 'number') lastScroll = e.data;
-});
-$('#pv').onload = () => $('#pv').contentWindow.postMessage(lastScroll, '*');
 
 $('#file').onchange = async (e) => {
   try {

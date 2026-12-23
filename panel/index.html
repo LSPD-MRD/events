@@ -19,9 +19,9 @@
       type="font/woff2"
       crossorigin
     />
-    <script src="../public/ui.js?v=20261221"></script>
-    <link rel="stylesheet" href="../public/base.css?v=20261221" />
-    <link rel="stylesheet" href="panel.css?v=20261221" />
+    <script src="../public/ui.js?v=20261223"></script>
+    <link rel="stylesheet" href="../public/base.css?v=20261223" />
+    <link rel="stylesheet" href="panel.css?v=20261223" />
   </head>
   <body class="session-checking">
     <a class="skip" href="#workspace">Accéder au contenu</a>
@@ -35,24 +35,27 @@
           >
         </a>
         <div class="pages-dropdown" hidden>
-          <button
-            class="pages-trigger"
-            id="pages-trigger"
-            type="button"
-            data-action="toggle-pages"
-            aria-expanded="false"
-            aria-controls="pages-menu"
-          >
-            <span id="active-page-label">Événements</span
-            ><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7 5 5 5-5" /></svg>
-          </button>
-          <nav class="pages-menu" id="pages-menu" hidden aria-label="Navigation principale">
-            <button data-action="tab" data-tab="effectif">Division</button>
-            <button data-action="tab" data-tab="publications">Publications</button>
-            <button data-action="tab" data-tab="edit">Événements</button>
-            <button data-action="tab" data-tab="portal">Portail</button>
-            <button data-action="tab" data-tab="access" hidden>Accès</button>
-            <button data-action="tab" data-tab="logs" hidden>Journal</button>
+          <nav class="pages-menu" id="pages-menu" aria-label="Navigation principale">
+            <button data-action="tab" data-tab="effectif" data-icon="people">Division</button>
+            <button data-action="tab" data-tab="publications" data-icon="file">Publications</button>
+            <button data-action="tab" data-tab="edit" data-icon="calendar">Événements</button>
+            <button
+              id="pages-trigger"
+              type="button"
+              data-action="toggle-pages"
+              data-icon="more"
+              aria-controls="pages-more"
+              aria-haspopup="dialog"
+              aria-expanded="false"
+            >
+              Plus
+            </button>
+            <div class="pages-more" id="pages-more">
+              <button data-action="tab" data-tab="portal" data-icon="globe">Portail</button>
+              <button data-action="tab" data-tab="access" data-icon="lock" hidden>Accès</button>
+              <button data-action="tab" data-tab="logs" data-icon="journal" hidden>Journal</button>
+              <a href="../" data-icon="open">Voir le portail public</a>
+            </div>
           </nav>
         </div>
         <div class="topbar-actions">
@@ -97,30 +100,43 @@
           <div class="panel" id="effectif" hidden></div>
           <div class="panel" id="profile" hidden></div>
         </div>
-        <aside class="preview" id="preview" aria-label="Aperçu de l’événement" hidden>
+        <dialog class="preview" id="preview" aria-label="Aperçu de l’événement" hidden>
           <div class="preview-bar">
             <div class="seg" role="group" aria-label="Taille de l’aperçu">
-              <button class="active" data-action="device" data-width="100%" aria-pressed="true">
-                Bureau
+              <button class="active" data-action="device" data-width="0" aria-pressed="true">
+                Ajusté
               </button>
-              <button data-action="device" data-width="390px" aria-pressed="false">Mobile</button>
+              <button data-action="device" data-width="1280" aria-pressed="false">Bureau</button>
+              <button data-action="device" data-width="390" aria-pressed="false">Mobile</button>
             </div>
-            <span class="url" id="url"></span>
+            <span class="preview-size" id="preview-size"></span>
+            <button
+              type="button"
+              class="icon"
+              data-action="expand-preview"
+              aria-label="Agrandir l’aperçu"
+            ></button>
             <button
               class="icon"
               type="button"
               data-action="toggle-preview"
               aria-label="Fermer l’aperçu"
+              title="Fermer l’aperçu"
             >
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
             </button>
           </div>
           <div class="device" id="device-frame">
-            <iframe id="pv" sandbox="allow-scripts" title="Aperçu de la page"></iframe>
+            <iframe id="pv" sandbox="allow-same-origin" title="Aperçu de la page"></iframe>
+            <div class="preview-feedback" role="status">
+              <span>Chargement de l’aperçu…</span>
+              <button type="button" class="btn sm" data-action="retry-preview" hidden>
+                Réessayer
+              </button>
+            </div>
           </div>
-        </aside>
+        </dialog>
       </div>
-      <dialog id="mobile-preview" aria-label="Aperçu de l’événement"></dialog>
       <div class="login-screen" id="login-screen">
         <form class="login-card" id="login-form" novalidate>
           <div class="eyebrow">Media Relations Division</div>
@@ -157,19 +173,21 @@
     <div class="toasts" id="toasts"></div>
     <input type="file" id="file" name="event-json" accept=".json" hidden />
     <input type="file" id="avatar-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
-    <script defer src="generator.js?v=20261221"></script>
-    <script defer src="js/core.js?v=20261221"></script>
-    <script defer src="js/editor-model.js?v=20261221"></script>
-    <script defer src="js/avatars.js?v=20261221"></script>
-    <script defer src="js/publications.js?v=20261221"></script>
-    <script defer src="js/portal.js?v=20261221"></script>
-    <script defer src="js/logs-access.js?v=20261221"></script>
-    <script defer src="js/profile.js?v=20261221"></script>
-    <script defer src="js/editor-view.js?v=20261221"></script>
-    <script defer src="js/preview.js?v=20261221"></script>
-    <script defer src="js/editor.js?v=20261221"></script>
-    <script defer src="js/actions.js?v=20261221"></script>
-    <script defer src="js/auth.js?v=20261221"></script>
-    <script defer src="js/workspace.js?v=20261221"></script>
+    <script defer src="../public/vendor/purify.min.js?v=3.4.17"></script>
+    <script defer src="generator.js?v=20261222"></script>
+    <script defer src="js/core.js?v=20261223"></script>
+    <script defer src="js/editor-model.js?v=20261222"></script>
+    <script defer src="js/avatars.js?v=20261223"></script>
+    <script defer src="js/publications.js?v=20261223"></script>
+    <script defer src="js/portal.js?v=20261223"></script>
+    <script defer src="js/logs-access.js?v=20261223"></script>
+    <script defer src="js/profile.js?v=20261223"></script>
+    <script defer src="js/editor-view.js?v=20261223"></script>
+    <script defer src="js/preview.js?v=20261222"></script>
+    <script defer src="js/navigation.js?v=20261223"></script>
+    <script defer src="js/editor.js?v=20261223"></script>
+    <script defer src="js/actions.js?v=20261223"></script>
+    <script defer src="js/auth.js?v=20261223"></script>
+    <script defer src="js/workspace.js?v=20261223"></script>
   </body>
 </html>

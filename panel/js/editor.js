@@ -18,13 +18,21 @@ function load(x) {
     return s;
   });
   ev = { ...b, ...x, meta: { ...b.meta, ...x.meta }, card: { ...b.card, ...x.card }, sections };
+  restoreCardIcon();
   for (const key of ['date', 'divider', 'title', 'badge']) ev.meta[key] = MRD.text(ev.meta[key]);
   if (ev.meta.logo === '../public/Logo MRD V2.png') ev.meta.logo = '../public/mrd.webp';
   slugTouched = !!ev.slug;
-  lastScroll = 0;
+  previewFrame.contentWindow?.scrollTo(0, 0);
   renderEditor();
   refresh();
   updateEventSaveAction();
+}
+// Drafts saved before the emoji field was restored may lack the key altogether.
+// An explicit empty string is the author's choice to remove the icon.
+function restoreCardIcon() {
+  if (!ev.slug || ev.card.icon != null) return;
+  const saved = list.find((entry) => entry.href === ev.slug + '/')?.icon;
+  if (saved) ev.card.icon = saved;
 }
 function mutate(origin, f) {
   const index = Number(origin.closest('.sec')?.dataset.i);
@@ -44,42 +52,6 @@ function mutate(origin, f) {
   (target || section?.querySelector('summary') || $('.add-grid button'))?.focus();
 }
 
-const openMenuTrigger = () =>
-  $$('[data-action^=toggle-][aria-expanded=true][aria-controls]').find((el) => el.offsetWidth);
-const fullNav = matchMedia('(min-width: 1040px)');
-function closeMenus() {
-  for (const button of $$(
-    '[aria-controls][data-action^=toggle-]:not(.preview-toggle):not([hidden])',
-  )) {
-    const menu = document.getElementById(button.getAttribute('aria-controls'));
-    const inline = menu.id === 'pages-menu' && fullNav.matches;
-    menu.hidden = !inline;
-    button.setAttribute('aria-expanded', String(inline));
-  }
-}
-function toggleMenu(button) {
-  const menu = document.getElementById(button.getAttribute('aria-controls'));
-  const open = menu.hidden;
-  closeMenus();
-  menu.hidden = !open;
-  button.setAttribute('aria-expanded', String(open));
-  return open;
-}
-fullNav.addEventListener('change', closeMenus);
-closeMenus();
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
-    const opened = openMenuTrigger();
-    if (opened) {
-      closeMenus();
-      opened.focus();
-    }
-  }
-});
-document.addEventListener('focusin', (e) => {
-  const opened = openMenuTrigger();
-  if (opened && !opened.parentElement.contains(e.target)) closeMenus();
-});
 const canViewLogs = (user) =>
   ['owner', 'admin'].includes(user?.role) ||
   ['Commanding Officer', 'Assistant Commanding Officer'].includes(user?.grade);
@@ -102,7 +74,7 @@ async function setTab(name) {
     else button.removeAttribute('aria-current');
   }
   for (const p of $$('.panel')) p.hidden = p !== panel;
-  $('#active-page-label').textContent = PAGE_LABELS[name];
+  $('#pages-trigger').classList.toggle('current', !!extraPages.querySelector('[aria-current]'));
   layout.dataset.activeTab = name;
   document.title = PAGE_LABELS[name] + ' · Administration MRD';
   MRD.remember(KEY.activeTab, name);
@@ -130,6 +102,8 @@ async function setTab(name) {
         const entries = await loadList();
         if (generation === navigation) {
           list = entries;
+          restoreCardIcon();
+          $('[data-p="card.icon"]').value = ev.card.icon ?? '';
           updateEventSaveAction();
         }
       } catch (error) {
@@ -164,8 +138,8 @@ const updateEventSaveAction = () => {
   const published = isPublishedEvent();
   button.textContent = published ? 'Enregistrer' : 'Enregistrer & poster';
 };
-const eventContentForPublication = (event) => {
-  const document = new DOMParser().parseFromString(page(event), 'text/html');
+const eventContentForPublication = (event, forPreview = false) => {
+  const document = new DOMParser().parseFromString(page(event, forPreview), 'text/html');
   const content = document.querySelector('.page');
   if (!content) throw new Error('Impossible de générer le contenu de la page.');
   // Le Worker publie uniquement .page : ne pas lui envoyer le <head>

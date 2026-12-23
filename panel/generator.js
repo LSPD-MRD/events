@@ -174,9 +174,9 @@ const page = (e, preview = false) => {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${esc(m.pageTitle || "Event - " + m.title.replace(/\n/g, " "))}</title>
-<link rel="icon" type="image/png" href="${esc(m.logo)}">
+<link rel="icon" href="${esc(m.logo)}">
 <link rel="stylesheet" href="../public/base.css?v=20261221">
-<link rel="stylesheet" href="../public/style.css?v=20261221">
+<link rel="stylesheet" href="../public/style.css?v=20261222">
 </head>
 <body>
 <div class="page">
@@ -208,6 +208,7 @@ const cardOf = (e) => {
       title: c.title || e.meta.title.replace(/\n/g, " ").toUpperCase(),
       desc: c.desc,
     };
+  if (c.icon?.trim()) x.icon = c.icon.trim();
   if (c.date) x.date = c.date;
   return x;
 };

@@ -61,15 +61,15 @@ const renderEditor = () => {
     </section>
     <div class="editor-tools">
       <div class="editor-pages-dropdown">
-        <button class="btn" id="editor-pages-trigger" type="button" data-action="toggle-editor-pages" aria-expanded="false" aria-controls="editor-pages-menu">Mes pages ${icon('down')}</button>
+        <button class="btn" id="editor-pages-trigger" type="button" data-action="toggle-editor-pages" aria-expanded="false" aria-controls="editor-pages-menu">${icon('folder')}Mes pages ${icon('down')}</button>
         <div class="popover editor-pages-menu" id="editor-pages-menu" hidden>
+          <button type="button" data-action="editor-new">${icon('plus')} Nouvelle page</button>
           <div class="editor-pages-menu-head"><strong>Mes événements</strong><small id="editor-pages-count"></small></div>
           <div id="editor-pages-list"></div>
-          <button type="button" data-action="editor-new">${icon('plus')} Nouvelle page</button>
         </div>
       </div>
       <div class="file-dropdown">
-        <button class="btn" id="file-trigger" data-action="toggle-file" aria-controls="file-menu" aria-expanded="false">Fichier ${icon('down')}</button>
+        <button class="btn" id="file-trigger" data-action="toggle-file" aria-controls="file-menu" aria-expanded="false">${icon('file')}Fichier ${icon('down')}</button>
         <div id="file-menu" class="popover" hidden>
           <button data-action="import">Importer un fichier JSON</button>
           <button data-action="export">Exporter en JSON</button>
@@ -101,7 +101,10 @@ const renderEditor = () => {
       <header class="card-head"><h2>Carte du portail</h2><p>Ce qui s'affiche sur la page d'accueil.</p></header>
       <div class="card-body">
         <div class="field"><span class="label">Statut</span>${segment('seg', 'card.status', STATUS, ev.card.status)}</div>
-        ${field('card.title', 'Titre de la carte', { placeholder: 'Par défaut, titre de la page' })}
+        <div class="card-identity">
+          ${field('card.icon', 'Emoji', { placeholder: 'Facultatif' })}
+          ${field('card.title', 'Titre de la carte', { placeholder: 'Par défaut, titre de la page' })}
+        </div>
         ${field('card.desc', 'Description', { rows: 2 })}
         ${field('card.date', 'Date affichée', { placeholder: 'Vendredi 12/06/26' })}
       </div>
@@ -124,6 +127,7 @@ const renderEditor = () => {
   $$('[data-p]').forEach((x) => {
     x.value = get(ev, x.dataset.p) ?? '';
   });
+  updateMenus();
   renderSections();
   syncPreviewButton();
 };
