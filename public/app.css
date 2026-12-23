@@ -77,20 +77,22 @@
 #category-nav {
   position: relative;
   overflow: clip;
-  box-shadow: inset 0 -1px var(--line);
+  box-shadow: none;
   margin-bottom: clamp(24px, 3vw, 40px);
 }
 .portal-tabs {
   padding-top: 8px;
   display: flex;
   width: max-content;
-  gap: clamp(20px, 3vw, 40px);
+  gap: clamp(8px, 1.5vw, 20px);
+  padding-inline: 8px;
 }
 .portal-tabs button {
   position: relative;
   display: grid;
   place-items: center;
   min-height: 44px;
+  padding: 8px 18px 12px;
   color: var(--muted);
   font-weight: 570;
   line-height: 1.3;
@@ -99,13 +101,20 @@
 .portal-tabs :is(button:hover, [aria-selected="true"]) {
   color: var(--ink);
 }
-.portal-tabs button[aria-selected="true"]::after {
+.portal-tabs button::after {
   content: "";
   position: absolute;
   inset: auto 0 0;
-  height: 3px;
+  height: 2px;
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+  border-radius: 2px;
+  transition: background 160ms ease;
+}
+.portal-tabs button:hover::after {
+  background: color-mix(in srgb, var(--ink) 35%, transparent);
+}
+.portal-tabs button[aria-selected="true"]::after {
   background: var(--accent);
-  border-radius: 2px 2px 0 0;
 }
 .portal-tabs button:focus-visible {
   outline: none;
