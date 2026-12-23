@@ -126,7 +126,7 @@ async function loadPublicationsList() {
         .map(
           (p) =>
             '<div class="row-item"><div class="meta"><b>' +
-            esc(MRD.text(p.title)) +
+            esc(p.title) +
             '</b><small>' +
             esc(
               portalSettings.categories.find((c) => c.id === p.kind)?.name ||
@@ -185,7 +185,7 @@ document.addEventListener('submit', async (e) => {
   const f = $('#pub-file').files[0];
   if (!f) return toast('Choisis un fichier.', 'err');
   if (f.size > 10 * 1024 * 1024) return toast('Maximum 10 Mo par fichier.', 'err');
-  if (!MRD.text($('#pub-title').value)) {
+  if (!$('#pub-title').value.trim()) {
     $('#pub-title').focus();
     return toast('Indique un titre pour la publication.', 'warn');
   }
@@ -201,8 +201,8 @@ document.addEventListener('submit', async (e) => {
     });
     await api.post('/publication/publish', {
       kind: $('#pub-kind').value,
-      title: MRD.text($('#pub-title').value),
-      summary: MRD.text($('#pub-summary').value),
+      title: $('#pub-title').value.trim(),
+      summary: $('#pub-summary').value.trim(),
       date: $('#pub-date').value,
       mime: f.type,
       data,
