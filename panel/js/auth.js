@@ -78,13 +78,7 @@ $('#login-form').addEventListener('submit', async (e) => {
 });
 
 document.addEventListener('click', async (e) => {
-  if (
-    !e.target.closest('.pages-dropdown') &&
-    !e.target.closest('.profile-dropdown') &&
-    !e.target.closest('.file-dropdown') &&
-    !e.target.closest('.editor-pages-dropdown')
-  )
-    closeMenus();
+  if (outsideMenu(e.target)) closeMenus();
   const el = e.target.closest('[data-action]');
   if (!el) return;
   if (el.closest('#file-menu')) {

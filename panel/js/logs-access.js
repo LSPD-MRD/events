@@ -70,7 +70,7 @@ const renderAccess = async () => {
     <div class="access-grid">
       ${
         owner
-          ? `      <section class="card access-worker">
+          ? `      <section class="card access-worker" id="access-worker">
         <header class="card-head"><span class="access-kicker">CONNEXION API</span><h2>Serveur MRD</h2><p>Adresse du Worker qui traite les demandes du panel.</p></header>
         <div class="card-body">
           <div class="field"><label for="worker-url">URL du Worker</label><input id="worker-url" data-g="url" value="${esc(c.url)}" spellcheck="false" placeholder="https://votre-worker.workers.dev"></div>
@@ -79,11 +79,11 @@ const renderAccess = async () => {
       </section>`
           : ''
       }
-      <section class="card access-stats">
+      <section class="card access-stats" id="access-stats">
         <header class="card-head"><div><span class="access-kicker">FRÉQUENTATION</span><h2>Visiteurs uniques</h2><p>Portail public et panel · périodes glissantes</p></div><div class="visit-range" role="group" aria-label="Période"><button type="button" class="visit-range-btn active" data-hours="24" aria-pressed="true">24h</button><button type="button" class="visit-range-btn" data-hours="48" aria-pressed="false">48h</button><button type="button" class="visit-range-btn" data-hours="72" aria-pressed="false">72h</button></div></header>
         <div class="card-body"><div id="access-visit-stats" class="visit-stats">Chargement des statistiques…</div></div>
       </section>
-      <section class="card access-accounts">
+      <section class="card access-accounts" id="access-accounts">
         <header class="card-head access-card-head"><div><span class="access-kicker">GESTION DE L’ÉQUIPE</span><h2>Comptes & autorisations</h2></div></header>
         <div class="card-body">
           <form novalidate id="user-create-form" class="user-create access-create-form">
@@ -97,12 +97,17 @@ const renderAccess = async () => {
         <div class="card-body access-users-body"><div id="users-list" class="user-admin"><div class="access-loading"><span class="loading-dot"></span> Chargement des comptes…</div></div></div>
       </section>
     </div>`;
+  panelSections($('#access'), [
+    ['access-accounts', 'Comptes'],
+    ['access-stats', 'Visites'],
+    ['access-worker', 'Serveur'],
+  ]);
   const statsRoot = $('#access-visit-stats');
   if (statsRoot) {
     let selectedHours = 24;
     let latestStats = null;
     const renderChart = () => {
-      if (!statsRoot.isConnected || !latestStats) return;
+      if (!statsRoot.isConnected || !statsRoot.clientWidth || !latestStats) return;
       const { stats, updatedAt } = latestStats;
       const sites = [
         { key: 'portal', label: 'Portail public', color: 'var(--positive)' },
@@ -329,7 +334,7 @@ const renderAccess = async () => {
       visitResize = new ResizeObserver(() => {
         if (previous !== statsRoot.clientWidth) {
           previous = statsRoot.clientWidth;
-          renderChart();
+          if (previous) requestAnimationFrame(renderChart);
         }
       });
       visitResize.observe(statsRoot);

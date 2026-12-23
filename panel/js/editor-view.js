@@ -61,15 +61,15 @@ const renderEditor = () => {
     </section>
     <div class="editor-tools">
       <div class="editor-pages-dropdown">
-        <button class="btn" id="editor-pages-trigger" type="button" data-action="toggle-editor-pages" aria-expanded="false" aria-controls="editor-pages-menu">Mes pages ${icon('down')}</button>
+        <button class="btn" id="editor-pages-trigger" type="button" data-action="toggle-editor-pages" aria-expanded="false" aria-controls="editor-pages-menu">${icon('folder')}Mes pages ${icon('down')}</button>
         <div class="popover editor-pages-menu" id="editor-pages-menu" hidden>
+          <button type="button" data-action="editor-new">${icon('plus')} Nouvelle page</button>
           <div class="editor-pages-menu-head"><strong>Mes événements</strong><small id="editor-pages-count"></small></div>
           <div id="editor-pages-list"></div>
-          <button type="button" data-action="editor-new">${icon('plus')} Nouvelle page</button>
         </div>
       </div>
       <div class="file-dropdown">
-        <button class="btn" id="file-trigger" data-action="toggle-file" aria-controls="file-menu" aria-expanded="false">Fichier ${icon('down')}</button>
+        <button class="btn" id="file-trigger" data-action="toggle-file" aria-controls="file-menu" aria-expanded="false">${icon('file')}Fichier ${icon('down')}</button>
         <div id="file-menu" class="popover" hidden>
           <button data-action="import">Importer un fichier JSON</button>
           <button data-action="export">Exporter en JSON</button>
@@ -127,6 +127,7 @@ const renderEditor = () => {
   $$('[data-p]').forEach((x) => {
     x.value = get(ev, x.dataset.p) ?? '';
   });
+  updateMenus();
   renderSections();
   syncPreviewButton();
 };

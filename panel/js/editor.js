@@ -52,42 +52,6 @@ function mutate(origin, f) {
   (target || section?.querySelector('summary') || $('.add-grid button'))?.focus();
 }
 
-const openMenuTrigger = () =>
-  $$('[data-action^=toggle-][aria-expanded=true][aria-controls]').find((el) => el.offsetWidth);
-const fullNav = matchMedia('(min-width: 1040px)');
-function closeMenus() {
-  for (const button of $$(
-    '[aria-controls][data-action^=toggle-]:not(.preview-toggle):not([hidden])',
-  )) {
-    const menu = document.getElementById(button.getAttribute('aria-controls'));
-    const inline = menu.id === 'pages-menu' && fullNav.matches;
-    menu.hidden = !inline;
-    button.setAttribute('aria-expanded', String(inline));
-  }
-}
-function toggleMenu(button) {
-  const menu = document.getElementById(button.getAttribute('aria-controls'));
-  const open = menu.hidden;
-  closeMenus();
-  menu.hidden = !open;
-  button.setAttribute('aria-expanded', String(open));
-  return open;
-}
-fullNav.addEventListener('change', closeMenus);
-closeMenus();
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
-    const opened = openMenuTrigger();
-    if (opened) {
-      closeMenus();
-      opened.focus();
-    }
-  }
-});
-document.addEventListener('focusin', (e) => {
-  const opened = openMenuTrigger();
-  if (opened && !opened.parentElement.contains(e.target)) closeMenus();
-});
 const canViewLogs = (user) =>
   ['owner', 'admin'].includes(user?.role) ||
   ['Commanding Officer', 'Assistant Commanding Officer'].includes(user?.grade);
@@ -110,7 +74,7 @@ async function setTab(name) {
     else button.removeAttribute('aria-current');
   }
   for (const p of $$('.panel')) p.hidden = p !== panel;
-  $('#active-page-label').textContent = PAGE_LABELS[name];
+  $('#pages-trigger').classList.toggle('current', !!extraPages.querySelector('[aria-current]'));
   layout.dataset.activeTab = name;
   document.title = PAGE_LABELS[name] + ' · Administration MRD';
   MRD.remember(KEY.activeTab, name);

@@ -1,47 +1,30 @@
-const applyProfileAvatar = () => {
+let profileImageRevision = 0;
+async function applyProfileAvatar() {
+  const revision = ++profileImageRevision;
   const image = $('#profile-avatar');
-  const placeholder = $('#profile-avatar-placeholder');
-  const src = currentUser?.avatarData || null;
-  const hasAvatar = !!(src || currentUser?.hasAvatar);
-  if (image) {
-    if (
-      hasAvatar &&
-      !src &&
-      image.dataset.avatarUser === String(currentUser?.id) &&
-      image.dataset.avatarReady
-    )
-      return;
-    image.hidden = !hasAvatar;
-    if (src) {
-      image.removeAttribute('data-avatar-user');
-      image.dataset.avatarReady = 'true';
-      image.src = src;
-      image.classList.add('is-loaded');
-    } else if (hasAvatar && currentUser?.id) {
-      image.removeAttribute('src');
-      image.classList.remove('is-loaded', 'is-missing');
-      image.dataset.avatarUser = String(currentUser.id);
-      delete image.dataset.avatarReady;
-      hydrateAvatars(image.parentElement);
-    } else {
-      image.removeAttribute('src');
-      image.classList.remove('is-loaded');
-      delete image.dataset.avatarUser;
-      delete image.dataset.avatarReady;
-    }
+  const user = currentUser;
+  // The account button is always in view. Keep the fallback until decoding succeeds.
+  const src = user?.avatarData || (user?.hasAvatar ? await fetchAvatarData(user.id) : null);
+  if (revision !== profileImageRevision) return;
+  if (src && image.getAttribute('src') === src && !image.hidden) return;
+  image.hidden = true;
+  if (!src) {
+    image.removeAttribute('src');
+    return;
   }
-  if (placeholder) {
-    // The fallback icon must be hidden as soon as an avatar exists,
-    // not only after its image data has finished loading.
-
-    placeholder.hidden = hasAvatar;
+  image.src = src;
+  try {
+    await image.decode();
+    if (revision === profileImageRevision) image.hidden = false;
+  } catch {
+    if (revision === profileImageRevision) image.removeAttribute('src');
   }
-};
+}
 const renderProfile = () => {
   const root = $('#profile');
   root.innerHTML = `
     <section class="page-intro"><h1>Mon compte</h1></section>
-    <section class="card">
+    <section class="card" id="profile-identity">
       <header class="card-head"><h2>Identité & photo de profil</h2><p>Ton nom d’affichage et ta photo sont visibles par les autres membres de la MRD.</p></header>
       <div class="card-body">
         <form novalidate id="display-profile-form" class="ws-profile-form">
@@ -55,7 +38,7 @@ const renderProfile = () => {
         </form>
       </div>
     </section>
-    <section class="card">
+    <section class="card" id="profile-security">
       <header class="card-head"><h2>Changer le mot de passe</h2><p>Ton mot de passe actuel sera vérifié avant l'enregistrement.</p></header>
       <div class="card-body">
         <form novalidate id="change-password-form">
@@ -66,6 +49,10 @@ const renderProfile = () => {
         </form>
       </div>
     </section>`;
+  panelSections(root, [
+    ['profile-identity', 'Profil'],
+    ['profile-security', 'Mot de passe'],
+  ]);
   const preview = $('#profile-preview-avatar');
   const src =
     pendingProfileAvatar !== undefined ? pendingProfileAvatar : currentUser?.avatarData || null;

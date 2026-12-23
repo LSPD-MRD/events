@@ -29,10 +29,10 @@
       type="font/woff2"
       crossorigin
     />
-    <script src="./public/ui.js?v=20261222"></script>
-    <link rel="stylesheet" href="./public/base.css?v=20261221" />
+    <script src="./public/ui.js?v=20261223"></script>
+    <link rel="stylesheet" href="./public/base.css?v=20261223" />
     <link rel="stylesheet" href="./public/style.css?v=20261222" />
-    <link rel="stylesheet" href="./public/app.css?v=20261222" />
+    <link rel="stylesheet" href="./public/app.css?v=20261223" />
   </head>
   <body>
     <a class="skip" href="#catalogue">Accéder aux publications</a>
@@ -60,7 +60,19 @@
         </div>
       </section>
       <div class="wrap" id="catalogue" tabindex="-1">
-        <div class="portal-tabs" role="tablist" aria-label="Espaces du portail"></div>
+        <div id="category-nav">
+          <div class="portal-tabs" role="tablist" aria-label="Rubriques du portail"></div>
+          <h2>
+            <button
+              type="button"
+              id="category-trigger"
+              aria-haspopup="dialog"
+              aria-controls="categories"
+            >
+              <span class="sr-only">Changer de rubrique. </span><span id="category-name"></span>
+            </button>
+          </h2>
+        </div>
         <section id="space-events" hidden>
           <div class="section-head">
             <h2>Événements</h2>
@@ -97,7 +109,7 @@
     <script defer src="./public/publications-data.js"></script>
     <script defer src="./public/portal-settings.js"></script>
     <script defer src="./public/vendor/purify.min.js?v=3.4.17"></script>
-    <script defer src="./public/script.js?v=20261222"></script>
+    <script defer src="./public/script.js?v=20261223"></script>
     <script defer src="./public/visit-stats.js?v=20261102a"></script>
   </body>
 </html>

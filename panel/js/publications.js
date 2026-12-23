@@ -11,7 +11,7 @@ async function renderPublications() {
   }
   releasePublicationPreview();
   $('#publications').innerHTML =
-    `<section class="page-intro"><h1>Publications</h1></section><section class="card"><header class="card-head"><h2>Nouvelle publication</h2><p>Actualités, comptes rendus et communiqués officiels.</p></header><form novalidate class="card-body" id="publication-form"><div class="field"><label for="pub-kind">Catégorie</label><div class="select-wrap"><select id="pub-kind" required aria-describedby="pub-destination">${portalSettings.categories
+    `<section class="page-intro"><h1>Publications</h1></section><section class="card" id="pub-create"><header class="card-head"><h2>Nouvelle publication</h2><p>Actualités, comptes rendus et communiqués officiels.</p></header><form novalidate class="card-body" id="publication-form"><div class="field"><label for="pub-kind">Catégorie</label><div class="select-wrap"><select id="pub-kind" required aria-describedby="pub-destination">${portalSettings.categories
       .filter((c) => c.id !== 'events')
       .map((c) => {
         if (c.id === 'news')
@@ -21,7 +21,11 @@ async function renderPublications() {
       })
       .join(
         '',
-      )}</select></div><small id="pub-destination" aria-live="polite"></small></div><div class="field"><label for="pub-title">Titre</label><input id="pub-title" required maxlength="120" placeholder="Titre de la publication"></div><div class="field"><label for="pub-summary">Description (facultative)</label><textarea id="pub-summary" rows="3" maxlength="500"></textarea></div><div class="field"><label for="pub-date">Date</label><input id="pub-date" type="date" autocomplete="off" aria-label="Date de publication"></div><div class="field"><span class="label">Fichier</span><button type="button" class="file-dropzone" id="publication-dropzone" aria-controls="pub-file"><span class="file-dropzone-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15.5v3A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-3"/></svg></span><strong>Choisir un fichier</strong><span>ou dépose-le ici</span><small class="file-dropzone-status" id="pub-file-status">PDF, PNG, JPG ou WEBP · 10 Mo maximum</small></button><input id="pub-file" hidden aria-label="Fichier" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" required></div><div id="pub-preview" class="publication-preview" hidden></div><div class="publication-file-actions"><button type="button" class="btn sm publication-file-clear" id="pub-file-clear" hidden>Retirer le fichier</button></div><button class="btn primary" id="pub-submit" type="submit">Publier sur le portail</button></form></section><section class="card"><header class="card-head"><h2>Publications en ligne</h2></header><div class="card-body" id="pub-list">Chargement…</div></section>`;
+      )}</select></div><small id="pub-destination" aria-live="polite"></small></div><div class="field"><label for="pub-title">Titre</label><input id="pub-title" required maxlength="120" placeholder="Titre de la publication"></div><div class="field"><label for="pub-summary">Description (facultative)</label><textarea id="pub-summary" rows="3" maxlength="500"></textarea></div><div class="field"><label for="pub-date">Date</label><input id="pub-date" type="date" autocomplete="off" aria-label="Date de publication"></div><div class="field"><span class="label">Fichier</span><button type="button" class="file-dropzone" id="publication-dropzone" aria-controls="pub-file"><span class="file-dropzone-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15.5v3A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-3"/></svg></span><strong>Choisir un fichier</strong><span>ou dépose-le ici</span><small class="file-dropzone-status" id="pub-file-status">PDF, PNG, JPG ou WEBP · 10 Mo maximum</small></button><input id="pub-file" hidden aria-label="Fichier" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" required></div><div id="pub-preview" class="publication-preview" hidden></div><div class="publication-file-actions"><button type="button" class="btn sm publication-file-clear" id="pub-file-clear" hidden>Retirer le fichier</button></div><button class="btn primary" id="pub-submit" type="submit">Publier sur le portail</button></form></section><section class="card" id="pub-online"><header class="card-head"><h2>Publications en ligne</h2></header><div class="card-body" id="pub-list">Chargement…</div></section>`;
+  panelSections($('#publications'), [
+    ['pub-create', 'Créer'],
+    ['pub-online', 'En ligne'],
+  ]);
   const kind = $('#pub-kind');
   const updateDestination = () => {
     const id = MRD.categoryOf(kind.value);
@@ -103,6 +107,9 @@ async function renderPublications() {
     dropzone.classList.remove('is-dragging');
     acceptPublicationFile(e.dataTransfer?.files?.[0]);
   });
+  await loadPublicationsList();
+}
+async function loadPublicationsList() {
   try {
     const r = await fetch('../public/publications-data.js', { cache: 'no-cache' });
     if (!r.ok) throw new Error('Publications indisponibles');
@@ -165,7 +172,7 @@ document.addEventListener('click', async (e) => {
   try {
     await api.post('/publication/delete', { id });
     toast('Publication supprimée du portail.', 'ok');
-    await renderPublications();
+    await loadPublicationsList();
   } catch (error) {
     toast(error.message || 'Impossible de supprimer la publication.', 'err');
     button.disabled = false;

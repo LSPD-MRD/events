@@ -1,5 +1,10 @@
 const actions = {
-  tab: (el) => setTab(el.dataset.tab),
+  tab: (el) => {
+    if (!el.hasAttribute('aria-current')) return setTab(el.dataset.tab);
+    closeMenus();
+    window.scrollTo(0, 0);
+    $('#workspace').focus({ preventScroll: true });
+  },
   'logs-refresh': () => renderLogs(),
   'toggle-pages': () => toggleMenu($('#pages-trigger')),
   'toggle-file': () => toggleMenu($('#file-trigger')),
@@ -20,13 +25,11 @@ const actions = {
     const index = Number(el.dataset.index);
     if (!Number.isInteger(index) || !list[index])
       return toast('Cette page n’est plus disponible dans la liste.', 'err');
-    $('#editor-pages-menu').hidden = true;
-    $('#editor-pages-trigger').setAttribute('aria-expanded', 'false');
+    closeMenus();
     await actions['p-edit'](el, index);
   },
   'editor-new': () => {
-    $('#editor-pages-menu').hidden = true;
-    $('#editor-pages-trigger').setAttribute('aria-expanded', 'false');
+    closeMenus();
     load({});
     $('[data-p="meta.title"]')?.focus();
   },
@@ -291,7 +294,10 @@ const actions = {
     await api.post('/ping', {});
     toast('Serveur accessible.', 'ok');
   },
-  logout: () => signOut(),
+  logout: () => {
+    closeMenus();
+    return signOut();
+  },
   'user-disable': async (el) => {
     if (
       !(await confirmDialog('Ce compte ne pourra plus se connecter tant qu’il sera désactivé.', {

@@ -27,6 +27,12 @@ const today = new Date(),
         : ["Media Relations"],
     last_login_at: Date.now(),
   }));
+// Exercise both the inline and deferred avatar paths.
+const avatar =
+  "data:image/webp;base64," +
+  fs.readFileSync(path.join(root, "public/mrd.webp")).toString("base64");
+members[0].hasAvatar = true;
+members[1].avatarData = avatar;
 const example = {
   id: "a",
   title: "Opération de communication à Vespucci",
@@ -117,6 +123,7 @@ async function setup(browser, width = 390, theme = "dark", login = false, role =
           },
           "/stats/summary": { stats, updatedAt: Date.now() },
           "/users/list": { users: members },
+          "/users/avatars": { avatars: { 1: avatar } },
         }[p] || {};
       return r.fulfill({
         json: payload,
@@ -246,6 +253,32 @@ async function comparePublication(browser, layout, publication) {
     await ctx.close();
   }
 }
+async function checkAccountButton(page, hasPhoto) {
+  await page.waitForSelector(hasPhoto ? "#profile-avatar" : "#profile-avatar-placeholder");
+  const valid = await page.evaluate((photo) => {
+    const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
+    const button = rect("#profile-trigger");
+    const theme = rect("#theme-toggle");
+    const image = rect("#profile-avatar");
+    const fallback = rect("#profile-avatar-placeholder");
+    const shown = photo ? image : fallback;
+    return (
+      (photo ? fallback : image).width === 0 &&
+      theme.right + 8 <= button.left &&
+      button.right <= innerWidth &&
+      button.width >= 44 &&
+      button.height >= 44 &&
+      shown.width > 0 &&
+      shown.left >= button.left &&
+      shown.right <= button.right &&
+      shown.top >= button.top &&
+      shown.bottom <= button.bottom &&
+      Math.abs(shown.left + shown.right - button.left - button.right) < 1
+    );
+  }, hasPhoto);
+  assert.ok(valid, "Only the avatar or the fallback should be centered inside the account button");
+}
+
 async function check(browser, width, theme) {
   const { page, ctx, faults, apiCalls } = await setup(browser, width, theme);
   const see = async (name) => {
@@ -255,8 +288,13 @@ async function check(browser, width, theme) {
   };
   const click = async (selector) => page.locator(selector).first().click();
   const wait = async (selector) => page.locator(selector).first().waitFor({ state: "visible" });
+  const section = async (id) => {
+    const button = page.locator('button[data-section="' + id + '"]');
+    if (await button.isVisible()) await button.click();
+  };
   const nav = async (tab) => {
-    if (await page.locator("#pages-trigger").isVisible()) await click("#pages-trigger");
+    if (!(await page.locator('[data-tab="' + tab + '"]').isVisible()))
+      await click("#pages-trigger");
     await click('[data-tab="' + tab + '"]');
     await wait("#" + tab + ":not([aria-busy]) h1");
   };
@@ -300,8 +338,29 @@ async function check(browser, width, theme) {
       await click("#back-events");
       await wait(".event-card");
     }
-    await page.locator("[data-space=events]").focus();
-    await page.keyboard.press("ArrowRight");
+    if (width <= 700) {
+      await click("#category-trigger");
+      await see("category picker");
+      await click("[data-category=documents]");
+    } else {
+      await page.locator("[data-space=events]").focus();
+      await page.keyboard.press("ArrowRight");
+      const aligned = await page.locator(".portal-tabs [aria-selected=true]").evaluate((tab) => {
+        const label = tab.querySelector("span").getBoundingClientRect();
+        const line = getComputedStyle(tab, "::after");
+        const bounds = tab.getBoundingClientRect();
+        return (
+          Math.abs(bounds.left + parseFloat(line.left) - label.left) < 1 &&
+          Math.abs(parseFloat(line.width) - label.width) < 1 &&
+          parseFloat(line.height) === 3 &&
+          parseFloat(line.bottom) === 0 &&
+          Math.abs(bounds.bottom - tab.closest("#category-nav").getBoundingClientRect().bottom) <
+            1 &&
+          Math.abs(label.top + label.bottom - bounds.top - bounds.bottom) < 2
+        );
+      });
+      assert.ok(aligned, "Selected tab must align its label and underline with the baseline");
+    }
     await wait(".publication-thumb");
     await see("documents");
     await click(".publication-thumb");
@@ -327,6 +386,8 @@ async function check(browser, width, theme) {
     await click("#login-submit");
     await wait("#edit:not([aria-busy]) h1");
     await see("editor");
+    await checkAccountButton(page, true);
+    assert.ok(apiCalls.includes("/users/avatars"));
     if (width === 320) {
       await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
       const fits = await page
@@ -379,6 +440,7 @@ async function check(browser, width, theme) {
     await page.waitForSelector("#preview", { state: "hidden" });
     await click("#editor-pages-trigger");
     await wait("[data-action=editor-open]");
+    await see("page picker");
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("#editor-pages-menu").isVisible(), false);
     const publication = page.waitForRequest(
@@ -396,19 +458,42 @@ async function check(browser, width, theme) {
       buffer: fs.readFileSync(path.join(root, "public/mrd.webp")),
     });
     await wait("#pub-preview img");
+    await section("pub-online");
+    await click("[data-tab=publications]");
+    await see("online publications");
+    await section("pub-create");
+    assert.equal(await page.locator("#pub-preview img").isVisible(), true);
     await click("#pub-file-clear");
+    await section("pub-online");
     await click(".publication-delete");
     await see("confirmation");
     await click(".confirm-dialog button[value=cancel]");
     assert.ok(!apiCalls.includes("/publication/delete"));
     await nav("portal");
     await see("portal");
+    assert.equal(await page.locator("#portal-actions").isVisible(), width >= 950);
+    if (width === 320) {
+      await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+      const fits = await page.evaluate(() => {
+        if (document.documentElement.scrollWidth > innerWidth) return false;
+        return [...document.querySelectorAll(".portal-category-row")].every((row) => {
+          const order = row.querySelector(".order-tools").getBoundingClientRect();
+          const actions = row.querySelector(".row-tools").getBoundingClientRect();
+          return order.bottom <= actions.top || order.right <= actions.left;
+        });
+      });
+      assert.ok(fits, "Reordering and visibility controls must be separate at double text size");
+      await page.evaluate(() => (document.documentElement.style.fontSize = ""));
+    }
     const key = await page.locator("[data-category-row]").first().getAttribute("data-category-row");
     await click('[data-delta="1"]');
     assert.equal(
       await page.locator("[data-category-row]").nth(1).getAttribute("data-category-row"),
       key,
     );
+    await section("portal-events");
+    await see("portal events");
+    assert.equal(await page.locator("#portal-actions").isVisible(), true);
     await click("[data-action=p-edit]");
     await wait("#edit .sec");
     assert.equal(
@@ -417,8 +502,11 @@ async function check(browser, width, theme) {
     );
     await see("legacy editor");
     await nav("access");
+    await section("access-stats");
     await wait(".visit-chart");
+    await see("statistics");
     await click('[data-hours="72"]');
+    await section("access-accounts");
     await click(".accreditation-add");
     await see("access");
     await nav("logs");
@@ -444,6 +532,9 @@ async function check(browser, width, theme) {
     await click("#profile-trigger");
     await click("[data-tab=profile]");
     await see("profile");
+    await section("profile-security");
+    await wait("#change-password-form");
+    await see("password");
     await click("#theme-toggle");
     assert.notEqual(await page.locator("html").getAttribute("data-theme"), theme);
     await click("#profile-trigger");
@@ -474,14 +565,125 @@ async function checkPreviewRetry(browser) {
     await ctx.close();
   }
 }
+async function checkResponsiveMenus(browser) {
+  const { ctx, page, faults } = await setup(browser, 390, "dark", true);
+  try {
+    await page.goto(base + "panel/");
+    await page.waitForSelector("#edit h1");
+    await page.focus('[data-p="meta.title"]');
+    // Simulate the visual viewport shrinking above an on-screen keyboard.
+    await page.evaluate(() => {
+      Object.defineProperty(visualViewport, "height", {
+        value: innerHeight - 300,
+        configurable: true,
+      });
+      visualViewport.dispatchEvent(new Event("resize"));
+    });
+    assert.equal(await page.locator("#pages-menu").isVisible(), false);
+    await page.evaluate(() => {
+      delete visualViewport.height;
+      visualViewport.dispatchEvent(new Event("resize"));
+      document.activeElement.blur();
+    });
+    await page.tap("#pages-trigger");
+    await page.waitForSelector("#menu-sheet:modal #pages-more");
+    await audit(page, "phone more menu");
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.waitForSelector("#menu-sheet", { state: "hidden" });
+    assert.equal(await page.locator("#pages-menu [data-tab]:visible").count(), 6);
+    await page.tap("#editor-pages-trigger");
+    await page.waitForSelector("[data-action=editor-open]");
+    await audit(page, "landscape page picker");
+    await page.locator("[data-action=editor-open]").last().scrollIntoViewIfNeeded();
+    await page.tap("#menu-sheet .round-btn");
+    await page.waitForSelector("#editor-pages-menu", { state: "hidden" });
+    await page.tap("#profile-trigger");
+    await page.waitForSelector("#menu-sheet:modal #profile-menu");
+    await page.setViewportSize({ width: 1040, height: 720 });
+    await page.waitForSelector("#menu-sheet", { state: "hidden" });
+    await checkAccountButton(page, true);
+    await page.click("#profile-trigger");
+    await page.waitForSelector(".profile-dropdown #profile-menu");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#profile-trigger").getAttribute("aria-expanded"), "false");
+    assert.equal(await page.locator("#profile-trigger:focus").count(), 1);
+    // A failed download should always leave a working account button.
+    await page.evaluate(async () => {
+      currentUser.hasAvatar = true;
+      avatarDataCache.set(String(currentUser.id), Promise.resolve(null));
+      await applyProfileAvatar();
+    });
+    await checkAccountButton(page, false);
+    for (const [width, height] of [
+      [320, 568],
+      [375, 667],
+      [667, 375],
+      [700, 400],
+      [768, 1024],
+      [1024, 768],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForFunction(
+        () => getComputedStyle(document.getElementById("pages-menu")).position === "fixed",
+      );
+      const targets = page.locator("#pages-menu button:visible");
+      await page.waitForFunction(
+        (n) =>
+          [...document.querySelectorAll("#pages-menu button")].filter((el) => el.offsetWidth)
+            .length === n,
+        width < 700 ? 4 : 6,
+      );
+      const ok = await targets.evaluateAll((items) =>
+        items.every((button, i) => {
+          const b = button.getBoundingClientRect();
+          return (
+            b.width >= 44 &&
+            b.height >= 44 &&
+            b.bottom <= innerHeight &&
+            b.left >= 0 &&
+            b.right <= innerWidth &&
+            (!i || items[i - 1].getBoundingClientRect().right <= b.left) &&
+            button.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2))
+          );
+        }),
+      );
+      assert.ok(ok, "Navigation targets must not overlap at width " + width);
+    }
+    const categories = Array.from({ length: 12 }, (_, i) => ({
+      id: "custom-" + i,
+      type: "publications",
+      name: "Communications de la division et actualités " + i,
+    }));
+    await page.route("**/public/portal-settings.js", (route) =>
+      route.fulfill({
+        contentType: "application/javascript",
+        body: "window.MRD_PORTAL_SETTINGS=" + JSON.stringify({ categories }),
+      }),
+    );
+    await page.goto(base);
+    await page.tap("#category-trigger");
+    await page.waitForSelector("#categories:modal");
+    await audit(page, "long category names");
+    await page.tap("[data-category=custom-11]");
+    assert.equal(await page.textContent("#category-name"), categories[11].name);
+    await page.setViewportSize({ width: 320, height: 480 });
+    await audit(page, "long selected category");
+    assert.deepEqual(faults, []);
+    console.log("OK responsive menus");
+  } finally {
+    await ctx.close();
+  }
+}
 async function checkRole(browser, role) {
   const { ctx, page, faults } = await setup(browser, 390, "light", true, role);
   try {
     await page.goto(base + "panel/");
     await page.waitForSelector("#edit h1");
+    await checkAccountButton(page, role === 1);
     await page.click("#pages-trigger");
     for (const tab of ["access", "logs"])
       assert.equal(await page.locator("[data-tab=" + tab + "]").isVisible(), role === 1);
+    await page.keyboard.press("Escape");
     await page.click("[data-tab=effectif]");
     await page.waitForSelector(".ws-tabs");
     assert.equal(await page.locator(".ws-roster-form").count(), 0);
@@ -504,6 +706,7 @@ async function checkRole(browser, role) {
     ])
       await check(browser, width, theme);
     await checkPreviewRetry(browser);
+    await checkResponsiveMenus(browser);
     for (const role of [1, 2]) await checkRole(browser, role);
     console.log(scans, "accessibility and layout checks passed");
   } finally {
