@@ -13,9 +13,182 @@ const sheets = (() => {
     );
   const keyOf = (el) => (el.type === 'checkbox' ? el.value : el.name || el.id);
   const valueOf = (el) => (el.type === 'checkbox' ? el.checked : el.value);
+  const clamp = (n, min, max) => Math.max(min, Math.min(n, max));
+  function bounds(box) {
+    const viewport = window.visualViewport;
+    const left = viewport?.offsetLeft || 0,
+      top = viewport?.offsetTop || 0;
+    const width = Math.min(document.documentElement.clientWidth, viewport?.width || innerWidth);
+    const height = viewport?.height || innerHeight;
+    const margin = width < 700 ? 6 : 12;
+    const bar = $('.site-bar').getBoundingClientRect().bottom;
+    const y = height > 540 ? Math.max(top, bar) + margin : top + margin;
+    const rect = box.getBoundingClientRect();
+    const x = left + margin;
+    const dock =
+      parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock')) || 0;
+    return {
+      x,
+      y,
+      right: Math.max(x, left + width - margin - rect.width),
+      bottom: Math.max(y, Math.min(top + height, innerHeight - dock) - margin - rect.height),
+    };
+  }
+  function move(box, x, y, b = bounds(box)) {
+    box.style.inset = clamp(y, b.y, b.bottom) + 'px auto auto ' + clamp(x, b.x, b.right) + 'px';
+  }
+  const mobile = matchMedia(
+    '(max-width: 699px), (max-width: 1024px) and (orientation: portrait), (max-height: 520px) and (pointer: coarse)',
+  );
+  function fitMobile(box) {
+    const viewport = window.visualViewport;
+    const height = viewport?.height || innerHeight;
+    box.style.inset = '';
+    box.style.setProperty('--visible-height', height + 'px');
+    box.style.setProperty(
+      '--keyboard-gap',
+      Math.max(0, innerHeight - height - (viewport?.offsetTop || 0)) + 'px',
+    );
+  }
+  function place({ box, trigger }) {
+    if (mobile.matches) return fitMobile(box);
+    const source = trigger?.getBoundingClientRect();
+    const b = bounds(box);
+    const { width, height } = box.getBoundingClientRect();
+    const card = trigger?.closest('article,.sec,.card')?.getBoundingClientRect();
+    // Read layout once on opening, never while dragging.
+    const areas = [];
+    for (const el of document.querySelectorAll(
+      '#workspace :is(button,input,textarea,select,h1,h2,h3,p,td,iframe,img,strong)',
+    )) {
+      if (el.closest('.form-sheet,[hidden]')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width && r.bottom > b.y && r.top < b.bottom + height) areas.push(r);
+    }
+    const xs = [b.right, b.x, (b.x + b.right) / 2],
+      ys = [b.y, b.bottom, (b.y + b.bottom) / 2];
+    if (source?.width) {
+      xs.push(source.left - width - 16, source.right + 16);
+      ys.push(source.top - height - 16, source.bottom + 16);
+    }
+    let best = Infinity,
+      position;
+    for (const x of xs)
+      for (const y of ys) {
+        if (x < b.x || x > b.right || y < b.y || y > b.bottom) continue;
+        const overlap = (r) =>
+          r
+            ? Math.max(0, Math.min(x + width, r.right) - Math.max(x, r.left)) *
+              Math.max(0, Math.min(y + height, r.bottom) - Math.max(y, r.top))
+            : 0;
+        const cost =
+          areas.reduce((sum, r) => sum + overlap(r), 0) +
+          overlap(card) * 0.65 +
+          overlap(source) * 100 +
+          (source?.width
+            ? Math.hypot(
+                x + width / 2 - source.left - source.width / 2,
+                y + height / 2 - source.top - source.height / 2,
+              ) * 4
+            : 0);
+        if (cost < best) {
+          best = cost;
+          position = { x, y };
+        }
+      }
+    move(box, position.x, position.y, b);
+  }
+  function constrain() {
+    if (!active) return;
+    const { box } = active;
+    if (mobile.matches) return fitMobile(box);
+    const rect = box.getBoundingClientRect();
+    move(box, rect.left, rect.top);
+  }
+  const resize = new ResizeObserver(constrain);
+  window.addEventListener('resize', constrain);
+  window.visualViewport?.addEventListener('resize', constrain);
+  window.visualViewport?.addEventListener('scroll', () => {
+    if (active && mobile.matches) fitMobile(active.box);
+  });
+  mobile.addEventListener('change', () => {
+    if (!active) return;
+    active.box.style.inset = '';
+    active.previousInset = '';
+    if (!active.box.classList.contains('folded')) place(active);
+  });
+  function enableMove(box) {
+    const header = $('header', box);
+    const grip = $('.sheet-grip', header);
+    let drag, moved;
+    header.onpointerdown = (e) => {
+      if (!e.isPrimary || e.button !== 0 || e.target.closest('.sheet-fold,.sheet-dismiss')) return;
+      const r = box.getBoundingClientRect();
+      moved = false;
+      e.target.setPointerCapture(e.pointerId);
+      drag = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        left: r.left,
+        top: r.top,
+        b: mobile.matches ? null : bounds(box),
+      };
+    };
+    header.onpointermove = (e) => {
+      if (!drag || drag.id !== e.pointerId || !e.buttons) return;
+      const dx = e.clientX - drag.x,
+        dy = e.clientY - drag.y;
+      if (!drag.started && Math.hypot(dx, dy) < 4) return;
+      if (!drag.started) {
+        moved = true;
+        drag.started = true;
+        header.classList.add('moving');
+      }
+      if (!drag.b) {
+        const distance = box.classList.contains('folded') ? Math.min(0, dy) : Math.max(0, dy);
+        box.style.translate = '0 ' + distance + 'px';
+        return;
+      }
+      move(box, drag.left + dx, drag.top + dy, drag.b);
+    };
+    header.onpointerup =
+      header.onpointercancel =
+      header.onlostpointercapture =
+        (e) => {
+          if (!drag || drag.id !== e.pointerId) return;
+          const delta = e.clientY - drag.y;
+          const toggle =
+            !drag.b &&
+            e.type === 'pointerup' &&
+            (box.classList.contains('folded') ? delta < -36 : delta > 52);
+          drag = null;
+          header.classList.remove('moving');
+          box.style.translate = '';
+          if (toggle) $('.sheet-fold', box).click();
+        };
+    grip.onclick = (e) => {
+      if (moved && e.detail) return;
+      const b = bounds(box),
+        r = box.getBoundingClientRect();
+      if (b.right - b.x > 60) move(box, r.left > (b.x + b.right) / 2 ? b.x : b.right, r.top, b);
+      else move(box, r.left, r.top > (b.y + b.bottom) / 2 ? b.y : b.bottom, b);
+    };
+    grip.onkeydown = (e) => {
+      const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[
+        e.key
+      ];
+      if (!delta) return;
+      e.preventDefault();
+      const r = box.getBoundingClientRect();
+      move(box, r.left + delta[0] * 32, r.top + delta[1] * 32);
+    };
+  }
   function close(focus = true) {
     if (!active) return;
     const { box, trigger, node } = active;
+    resize.disconnect();
+    box.style.translate = '';
     active = null;
     if (native && box.matches(':popover-open')) box.hidePopover();
     box.hidden = true;
@@ -27,9 +200,12 @@ const sheets = (() => {
     close(false);
     active = record;
     const { box, trigger } = record;
+    box.style.inset = '';
     record.fold(false);
     box.hidden = false;
     if (native) box.showPopover();
+    place(record);
+    resize.observe(box);
     trigger?.setAttribute('aria-expanded', 'true');
     $('.sheet-dismiss', box).focus({ preventScroll: true });
   }
@@ -43,9 +219,10 @@ const sheets = (() => {
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-labelledby', box.id + '-title');
     box.innerHTML =
-      '<header><h2></h2><button class="round-btn sheet-fold" type="button"></button><button class="round-btn sheet-dismiss" type="button" aria-label="Fermer et revenir à la page">' +
+      '<header><button type="button" class="sheet-grip" title="Glisser ou cliquer pour changer de côté" aria-label="Déplacer le formulaire avec les flèches ou changer de côté"></button><h2></h2><button class="round-btn sheet-fold" type="button"></button><button class="round-btn sheet-dismiss" type="button" aria-label="Fermer et revenir à la page">' +
       icon('close') +
       '</button></header><div class="form-scroll"></div>';
+    enableMove(box);
     const heading = $('h2', box);
     heading.textContent = title;
     heading.id = box.id + '-title';
@@ -55,12 +232,19 @@ const sheets = (() => {
     const record = { box, node, trigger };
     const toggle = $('.sheet-fold', box);
     record.fold = (folded) => {
+      if (folded && box.contains(document.activeElement)) toggle.focus({ preventScroll: true });
       box.classList.toggle('folded', folded);
       toggle.setAttribute('aria-expanded', String(!folded));
       toggle.setAttribute('aria-label', folded ? 'Reprendre la saisie' : 'Réduire le formulaire');
       toggle.textContent = folded ? '+' : '−';
     };
-    toggle.onclick = () => record.fold(!box.classList.contains('folded'));
+    toggle.onclick = () => {
+      const folded = !box.classList.contains('folded');
+      if (folded) record.previousInset = box.style.inset;
+      record.fold(folded);
+      box.style.inset = folded ? '' : record.previousInset;
+      constrain();
+    };
     records.set(node, record);
     $('.sheet-dismiss', box).onclick = () => close();
     if (trigger) {
