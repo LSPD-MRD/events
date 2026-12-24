@@ -2538,3 +2538,39 @@ details[open] > summary::after {content:"−";}
 .form-sheet.folded > :is(.form-scroll,footer) {display:none;}
 .form-sheet.folded > header {border:0;}
 .form-sheet.folded h2 {white-space:nowrap; text-overflow:ellipsis; overflow:hidden;}
+.form-sheet > header {
+  cursor:grab;
+  touch-action:none;
+  user-select:none;
+  padding-inline:6px 12px;
+  gap:4px;
+}
+.form-sheet > header.moving {cursor:grabbing;}
+.form-sheet > header h2 {min-width:0; overflow-wrap:anywhere; font-size:1rem;}
+.sheet-grip {
+  flex:none;
+  width:36px;
+  height:44px;
+  border:0;
+  border-radius:12px;
+  background:transparent;
+  color:var(--muted);
+  cursor:inherit;
+  display:grid;
+  place-items:center;
+}
+.sheet-grip::before {
+  content:"";
+  width:12px;
+  height:18px;
+  background:radial-gradient(circle,currentColor 1.5px,transparent 1.8px) 0 0/6px 6px;
+}
+.sheet-grip:hover,.sheet-grip:focus-visible {background:var(--subtle);color:var(--ink);}
+@media(max-width:699px),(max-height:520px) {
+  .form-sheet:not([hidden]) {
+    width:min(460px,calc(100vw - 12px));
+    max-height:min(var(--available,100dvh),72dvh,calc(100dvh - var(--dock,0px) - 84px));
+    border-radius:18px;
+    padding-bottom:0;
+  }
+}

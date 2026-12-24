@@ -552,6 +552,14 @@ async function check(browser, width, theme) {
     await nav("effectif");
     await click(".ws-edit-details .form-launch");
     await see("division");
+    const sheet = page.locator(".form-sheet:visible");
+    const grip = sheet.locator(".sheet-grip");
+    const start = await sheet.boundingBox();
+    await grip.click();
+    const moved = await sheet.boundingBox();
+    assert(moved.x !== start.x || moved.y !== start.y);
+    assert(moved.x >= 0 && moved.x + moved.width <= width + 1);
+    await grip.press(moved.x > 20 ? "ArrowLeft" : "ArrowDown");
     await click(".form-sheet:visible .sheet-dismiss");
     await click(".ws-tab[data-ws-tab=calendar]");
     await see("calendar");
