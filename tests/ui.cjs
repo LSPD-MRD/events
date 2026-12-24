@@ -569,7 +569,25 @@ async function check(browser, width, theme) {
       const moved = await sheet.boundingBox();
       assert(moved.x !== start.x || moved.y !== start.y);
       assert(moved.x >= 0 && moved.x + moved.width <= width + 1);
-      await grip.press(moved.x > 20 ? "ArrowLeft" : "ArrowDown");
+      const handle = sheet.locator(".sheet-resize");
+      const edge = await handle.boundingBox();
+      await page.mouse.move(edge.x + 80, edge.y + 10);
+      await page.mouse.down();
+      await page.mouse.move(edge.x + 80, edge.y - 150);
+      await page.mouse.up();
+      const shorter = await sheet.boundingBox();
+      assert.equal(shorter.height, moved.height - 160);
+      await sheet.locator(".sheet-fold").click();
+      const collapsed = await sheet.boundingBox();
+      assert.equal(collapsed.x, shorter.x);
+      assert.equal(collapsed.y, shorter.y);
+      await grip.press("ArrowDown");
+      await sheet.locator(".sheet-fold").click();
+      const restored = await sheet.boundingBox();
+      assert.equal(restored.y, shorter.y + 32);
+      assert.equal(restored.height, shorter.height);
+      await handle.press("ArrowUp");
+      assert.equal((await sheet.boundingBox()).height, shorter.height - 24);
     }
     await click(".form-sheet:visible .sheet-dismiss");
     await click(".ws-tab[data-ws-tab=calendar]");

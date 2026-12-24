@@ -104,6 +104,21 @@ const sheets = (() => {
     if (mobile.matches) return fitMobile(box);
     const rect = box.getBoundingClientRect();
     move(box, rect.left, rect.top);
+    if (!box.classList.contains('folded')) {
+      const handle = $('.sheet-resize', box);
+      const height = Math.round(rect.height);
+      handle.setAttribute('aria-valuenow', String(height));
+      handle.setAttribute(
+        'aria-valuemax',
+        String(
+          Math.max(
+            height,
+            document.documentElement.clientHeight - 12 - parseInt(box.style.top, 10),
+          ),
+        ),
+      );
+      handle.setAttribute('aria-valuetext', height + ' pixels');
+    }
   }
   const resize = new ResizeObserver(constrain);
   window.addEventListener('resize', constrain);
@@ -114,9 +129,59 @@ const sheets = (() => {
   mobile.addEventListener('change', () => {
     if (!active) return;
     active.box.style.inset = '';
-    active.previousInset = '';
+
     if (!active.box.classList.contains('folded')) place(active);
   });
+  function enableHeight(box) {
+    const handle = document.createElement('div');
+    handle.className = 'sheet-resize';
+    handle.tabIndex = 0;
+    handle.setAttribute('role', 'separator');
+    handle.setAttribute('aria-label', 'Hauteur du formulaire');
+    handle.title = 'Glisser pour ajuster la hauteur · Double-clic pour réinitialiser';
+    box.append(handle);
+    let drag;
+    function limits() {
+      const r = box.getBoundingClientRect();
+      const max = Math.floor(
+        Math.min(
+          parseFloat(getComputedStyle(box).maxHeight),
+          document.documentElement.clientHeight - r.top - 12,
+        ),
+      );
+      return { height: r.height, max, min: Math.min(240, max) };
+    }
+    function setHeight(height, range) {
+      box.style.setProperty('--sheet-height', clamp(height, range.min, range.max) + 'px');
+    }
+    handle.onpointerdown = (e) => {
+      if (!e.isPrimary || e.button !== 0) return;
+      handle.setPointerCapture(e.pointerId);
+      drag = { ...limits(), id: e.pointerId, y: e.clientY };
+    };
+    handle.onpointermove = (e) => {
+      if (drag?.id === e.pointerId) setHeight(drag.height + e.clientY - drag.y, drag);
+    };
+    handle.onlostpointercapture = () => {
+      drag = null;
+    };
+    handle.ondblclick = () => box.style.removeProperty('--sheet-height');
+    handle.onkeydown = (e) => {
+      if (!['ArrowUp', 'ArrowDown', 'Home', 'End', 'Enter'].includes(e.key)) return;
+      e.preventDefault();
+      if (e.key === 'Enter') return handle.ondblclick();
+      const range = limits();
+      setHeight(
+        {
+          ArrowUp: range.height - 24,
+          ArrowDown: range.height + 24,
+          Home: range.min,
+          End: range.max,
+        }[e.key],
+        range,
+      );
+    };
+  }
   function enableMove(box) {
     const header = $('header', box);
     const grip = $('.sheet-grip', header);
@@ -187,6 +252,7 @@ const sheets = (() => {
   function close(focus = true) {
     if (!active) return;
     const { box, trigger, node } = active;
+    if (!mobile.matches && box.isConnected) active.position = box.style.inset;
     resize.disconnect();
     box.style.translate = '';
     active = null;
@@ -204,7 +270,10 @@ const sheets = (() => {
     record.fold(false);
     box.hidden = false;
     if (native) box.showPopover();
-    place(record);
+    if (!mobile.matches && record.position) {
+      box.style.inset = record.position;
+      constrain();
+    } else place(record);
     resize.observe(box);
     trigger?.setAttribute('aria-expanded', 'true');
     $('.sheet-dismiss', box).focus({ preventScroll: true });
@@ -223,6 +292,7 @@ const sheets = (() => {
       icon('close') +
       '</button></header><div class="form-scroll"></div>';
     enableMove(box);
+    enableHeight(box);
     const heading = $('h2', box);
     heading.textContent = title;
     heading.id = box.id + '-title';
@@ -240,9 +310,9 @@ const sheets = (() => {
     };
     toggle.onclick = () => {
       const folded = !box.classList.contains('folded');
-      if (folded) record.previousInset = box.style.inset;
+
       record.fold(folded);
-      box.style.inset = folded ? '' : record.previousInset;
+
       constrain();
     };
     records.set(node, record);
