@@ -3,7 +3,9 @@ try {
   localStorage.removeItem('mrdpanel-session');
 } catch {}
 const KEY = {
-  draft: 'mrdpanel-draft',
+  get draft() {
+    return 'mrdpanel-draft:' + currentUser?.id;
+  },
   access: 'mrdpanel-config',
   token: 'mrdpanel-session',
   activeTab: 'mrdpanel-active-tab',
@@ -82,13 +84,14 @@ const isSessionExpiredError = (message) =>
 
 const clearLocalSession = (message = '') => {
   sessionStorage.removeItem(KEY.token);
+  sheets.close(false);
+  flushEditorDraft();
   currentUser = null;
   navigation++;
   visitResize?.disconnect();
   closeMenus();
   setPreview(false, false);
   clearTimeout(previewTimer);
-  clearTimeout(draftTimer);
   $('#pv').removeAttribute('srcdoc');
   $$('dialog[open]').forEach((node) => node.close());
   releasePublicationPreview();
@@ -155,7 +158,7 @@ function toast(message, kind = 'info') {
   const copy = document.createElement('span');
   copy.textContent = message;
   el.append(copy, close);
-  const modal = $('dialog:modal');
+  const modal = $('.form-sheet:not([hidden])') || $('dialog:modal');
   let container = modal?.querySelector('.toasts') || $('#toasts');
   if (modal && !modal.contains(container)) {
     container = document.createElement('div');

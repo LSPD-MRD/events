@@ -188,11 +188,17 @@ function refresh() {
   if (!ev) return;
   schedulePreview();
   clearTimeout(draftTimer);
-  draftTimer = setTimeout(() => {
-    try {
-      localStorage.setItem(KEY.draft, json(ev));
-    } catch {
-      toast('Brouillon non enregistré. Vérifie l’espace de stockage.', 'warn');
-    }
-  }, 500);
+  draftTimer = setTimeout(flushEditorDraft, 500);
 }
+
+function flushEditorDraft() {
+  if (!draftTimer || !currentUser || !ev) return;
+  clearTimeout(draftTimer);
+  draftTimer = null;
+  try {
+    localStorage.setItem(KEY.draft, json(ev));
+  } catch {
+    toast('Brouillon non enregistré. Vérifie l’espace de stockage.', 'warn');
+  }
+}
+window.addEventListener('pagehide', flushEditorDraft);

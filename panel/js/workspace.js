@@ -112,6 +112,7 @@ function renderWorkspace() {
   if (wsSection === 'calendar') c.innerHTML = renderWsCalendar();
   if (wsSection === 'tasks') c.innerHTML = renderWsTasks();
 
+  sheets.prepare(root);
   hydrateAvatars(root);
 }
 const isMyTask = (task) => !task.assignedTo || Number(task.assignedTo) === Number(currentUser.id);
@@ -549,6 +550,7 @@ function openWsEventDetails(id) {
   $('#ws-event-details')?.remove();
   $('#ws-content')?.insertAdjacentHTML('beforeend', wsEventDetailsMarkup(event));
   const dialog = $('#ws-event-details');
+  sheets.prepare(dialog);
   hydrateAvatars(dialog);
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
   dialog.showModal();
@@ -559,9 +561,7 @@ function wsEventForm(event) {
     esc(event?.id || '') +
     '" hidden><div class="ws-form-top"><h3>' +
     (event ? 'Modifier l’événement' : 'Programmer un événement') +
-    '</h3><button type="button" class="ws-icon-button" data-ws-action="cancel-form" aria-label="Fermer le formulaire">' +
-    icon('close') +
-    '</button></div><div class="ws-form-grid"><label>Intitulé<input name="title" required maxlength="120" value="' +
+    '</h3></div><div class="ws-form-grid"><label>Intitulé<input name="title" required maxlength="120" value="' +
     esc(event?.title || '') +
     '"></label><label>Date<input name="date" type="date" required value="' +
     esc(event?.date || wsToday()) +
@@ -666,9 +666,7 @@ function wsTaskForm(task) {
     esc(task?.id || '') +
     '" hidden><div class="ws-form-top"><h3>' +
     (task ? 'Modifier la tâche' : 'Créer une tâche') +
-    '</h3><button type="button" class="ws-icon-button" data-ws-action="cancel-form" aria-label="Fermer le formulaire">' +
-    icon('close') +
-    '</button></div><div class="ws-form-grid"><label>Titre<input name="title" required maxlength="120" value="' +
+    '</h3></div><div class="ws-form-grid"><label>Titre<input name="title" required maxlength="120" value="' +
     esc(task?.title || '') +
     '"></label><label>Échéance<input type="date" name="dueDate" value="' +
     esc(task?.dueDate || '') +
@@ -728,13 +726,6 @@ document.addEventListener('click', async (e) => {
     return;
   }
   try {
-    if (action === 'cancel-form') {
-      const form = b.closest('form');
-      const type = form.id === 'ws-event-form' ? 'event' : 'task';
-      form.remove();
-      $('[data-ws-action="new-' + type + '"]')?.focus();
-      return;
-    }
     if (['new-task', 'edit-task', 'new-event', 'edit-event'].includes(action)) {
       const isEvent = action.endsWith('event');
       const editing = action.startsWith('edit');
@@ -750,15 +741,13 @@ document.addEventListener('click', async (e) => {
         MRD.remember(WS_SECTION_KEY, wsSection);
         renderWorkspace();
       }
-      $(selector)?.remove();
+      sheets.remove($(selector));
       $('.ws-section-heading').insertAdjacentHTML(
         'afterend',
         isEvent ? wsEventForm(item) : wsTaskForm(item),
       );
       const form = $(selector);
-      form.hidden = false;
-      form.querySelector('input').focus({ preventScroll: true });
-      form.scrollIntoView({ block: 'center' });
+      sheets.editor(form, b.isConnected ? b : $('[data-ws-action="new-' + type + '"]'));
       return;
     }
     if (action === 'delete-event' || action === 'delete-task') {
@@ -818,6 +807,7 @@ document.addEventListener('submit', async (e) => {
         },
       });
       toast('Fiche membre enregistrée.', 'ok');
+      sheets.done(f);
       await wsReload('home');
       return;
     }
@@ -834,6 +824,7 @@ document.addEventListener('submit', async (e) => {
           description: d.get('description'),
         },
       });
+      sheets.done(f);
       toast('Événement enregistré.', 'ok');
       await wsReload('calendar');
       return;
@@ -846,6 +837,7 @@ document.addEventListener('submit', async (e) => {
         notes: d.get('notes'),
         work: d.get('work'),
       });
+      sheets.done(f);
       toast('Compte rendu enregistré.', 'ok');
       await wsReload('calendar');
       return;
@@ -862,6 +854,7 @@ document.addEventListener('submit', async (e) => {
           description: d.get('description'),
         },
       });
+      sheets.done(f);
       toast('Tâche enregistrée.', 'ok');
       await wsReload('tasks');
       return;
@@ -874,6 +867,7 @@ document.addEventListener('submit', async (e) => {
         status: d.get('status'),
         report: d.get('report'),
       });
+      sheets.done(f);
       toast('Avancement enregistré.', 'ok');
       await wsReload('tasks');
       return;
@@ -893,6 +887,7 @@ document.addEventListener('submit', async (e) => {
       pendingProfileAvatar = undefined;
       profileAvatarChanged = false;
       applyPermissions();
+      sheets.done(f);
       renderProfile();
       toast('Profil enregistré.', 'ok');
       return;

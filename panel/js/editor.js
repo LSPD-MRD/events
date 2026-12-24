@@ -45,11 +45,12 @@ function mutate(origin, f) {
     action === 'add'
       ? $('#secs .sec:last-child')
       : $$('#secs .sec')[Math.min(next, ev.sections.length - 1)];
+  if (action === 'add') sheets.open($('.sec-body', section));
   const target =
     action === 'add'
       ? section?.querySelector('[data-s=title]')
       : section?.querySelector('[data-action="' + action + '"]:enabled');
-  (target || section?.querySelector('summary') || $('.add-grid button'))?.focus();
+  (target || section?.querySelector('.form-launch') || $('.add-grid button'))?.focus();
 }
 
 const canViewLogs = (user) =>
@@ -65,6 +66,7 @@ async function setTab(name) {
     (name === 'logs' && !canViewLogs(currentUser))
   )
     name = 'edit';
+  sheets.close(false);
   const generation = ++navigation;
   if (name !== 'access') visitResize?.disconnect();
   const layout = $('.layout');

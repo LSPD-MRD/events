@@ -97,6 +97,7 @@ const renderAccess = async () => {
         <div class="card-body access-users-body"><div id="users-list" class="user-admin"><div class="access-loading"><span class="loading-dot"></span> Chargement des comptes…</div></div></div>
       </section>
     </div>`;
+  sheets.prepare($('#access'));
   panelSections($('#access'), [
     ['access-accounts', 'Comptes'],
     ['access-stats', 'Visites'],
@@ -388,6 +389,7 @@ const renderAccess = async () => {
         </article>`;
         })
         .join('') || '<p class="empty">Aucun compte n’a été créé.</p>';
+    sheets.prepare($('#users-list'));
     hydrateAvatars($('#users-list'));
   } catch (e) {
     if ($('#users-list')) $('#users-list').textContent = e.message;

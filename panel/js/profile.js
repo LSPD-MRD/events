@@ -68,6 +68,7 @@ const renderProfile = () => {
   } else {
     preview.innerHTML = '<span class="profile-avatar-placeholder">' + icon('person') + '</span>';
   }
+  sheets.prepare($('#profile'));
   hydrateAvatars(preview);
   pendingProfileAvatar = undefined;
   profileAvatarChanged = false;

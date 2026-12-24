@@ -852,36 +852,6 @@ details[open] > summary {
   border-radius: 13px;
   padding: 12px;
 }
-#edit summary {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  list-style: none;
-}
-#edit summary::-webkit-details-marker {
-  display: none;
-}
-#edit summary::before {
-  content: "";
-  width: 9px;
-  height: 9px;
-  color: var(--muted);
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: rotate(-45deg);
-  margin: 0 5px;
-  flex: none;
-  transition: transform 0.18s;
-}
-#edit details[open] > summary::before {
-  transform: rotate(45deg);
-}
-#edit details.card {
-  padding-block: 12px;
-}
-#edit details.card[open] {
-  padding-bottom: var(--inset);
-}
 .sec-title {
   display: grid;
 }
@@ -2472,3 +2442,99 @@ button.ws-home-row:hover strong,
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Contextual editing. No backdrop or scroll lock on the underlying workspace. */
+.form-launch, .form-sheet > footer button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:44px;
+  padding:10px 14px;
+  gap:10px;
+  color:var(--blue);
+  background:color-mix(in srgb,var(--blue) 9%,transparent);
+  border-radius:12px;
+  font-size:.9rem;
+  font-weight:580;
+  max-width:100%;
+  text-align:left;
+}
+.form-launch:hover { background:var(--raised); }
+.form-launch.has-draft::after,.accreditation-add.has-draft::after {
+  content:"";
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:var(--accent);
+  flex:none;
+}
+.sec .form-launch { width:100%; justify-content:flex-start; color:var(--ink); }
+.form-sheet:not([hidden]) {
+  position:fixed;
+  z-index:35;
+  inset:calc(var(--bar) + 12px) 16px auto auto;
+  margin:0;
+  display:flex;
+  flex-direction:column;
+  width:min(460px,calc(100vw - 32px));
+  max-width:none;
+  max-height:calc(100dvh - var(--bar) - var(--dock,0px) - 36px);
+  background:var(--surface);
+  color:var(--ink);
+  text-align:left;
+  font:400 .9375rem/1.5 system-ui,sans-serif;
+  padding:0;
+  border:1px solid var(--field-line);
+  border-radius:22px;
+  box-shadow:0 12px 48px #02081833;
+  overflow:hidden;
+}
+.form-sheet > header,.form-sheet > footer {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:10px 16px 10px 20px;
+  gap:10px;
+  border-bottom:1px solid var(--line);
+}
+.form-sheet > header h2 { font-size:1.125rem; max-height:14dvh; overflow:auto; }
+.form-sheet > footer { border:0; border-top:1px solid var(--line); padding-block:5px; }
+.form-sheet > footer:has(button[hidden]):has(small:empty) {display:none}
+.form-sheet > footer button {background:none; color:var(--negative); font-size:.8125rem; padding:6px;}
+.form-scroll {overflow:auto; overscroll-behavior:contain; padding:20px; min-height:0;}
+.form-scroll > :is(.ws-editor-form,.card-body,.accreditation-editor,.portal-category-add) {
+  padding:0; margin:0; border:0; background:none; box-shadow:none;
+}
+.form-scroll :is(.ws-form-top,.accreditation-editor-head) {display:none}
+.form-scroll :is(.ws-form-grid,.portal-category-add-fields,.access-create-form,.profile-display-fields,.portal-category-add) {
+  grid-template-columns:minmax(0,1fr);
+}
+.form-scroll .portal-category-add {display:grid; gap:16px;}
+.form-scroll .btn.primary {width:100%; justify-content:center;}
+.form-scroll textarea {resize:vertical;}
+.form-sheet .toasts {position:absolute; bottom:10px; max-width:calc(100% - 24px);}
+details > summary {list-style:none; display:flex; align-items:center; gap:10px;}
+details > summary::-webkit-details-marker {display:none}
+details > summary::after {content:"+"; margin-left:auto; font-size:1.25rem; color:var(--muted);}
+details[open] > summary::after {content:"−";}
+@media(max-width:699px), (max-height:520px) {
+  .form-sheet:not([hidden]) {
+    inset:auto 0 0;
+    width:100%;
+    max-height:82dvh;
+    padding-bottom:env(safe-area-inset-bottom);
+    border-radius:22px 22px 0 0;
+  }
+  .form-scroll {padding:16px;}
+  .form-sheet > header {padding-block:6px;}
+}
+.sheet-fold {margin-left:auto; font-size:1.4rem;}
+.form-sheet.folded:not([hidden]) {
+  inset:auto 12px calc(var(--dock,0px) + 10px + env(safe-area-inset-bottom)) auto;
+  width:min(340px,calc(100vw - 24px));
+  border-radius:16px;
+  padding:0;
+}
+.form-sheet.folded > :is(.form-scroll,footer) {display:none;}
+.form-sheet.folded > header {border:0;}
+.form-sheet.folded h2 {white-space:nowrap; text-overflow:ellipsis; overflow:hidden;}

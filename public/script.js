@@ -215,7 +215,7 @@
   const categoryName = $('#category-name');
   const choices = MRD.createMenuSheet('categories');
   choices.title.textContent = 'Rubriques';
-  categoryTrigger.insertAdjacentHTML('beforeend', icon('down'));
+  categoryTrigger.insertAdjacentHTML('beforeend', icon('folder'));
   categoryTrigger.addEventListener('click', () => {
     categoryTrigger.setAttribute('aria-expanded', 'true');
     choices.dialog.showModal();
