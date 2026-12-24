@@ -231,6 +231,7 @@ const actions = {
     });
     portalSettings.order.push(id);
     portalSettings.visible[id] = true;
+    sheets.done(input.closest('.portal-category-add'));
     renderPortal();
     toast('Catégorie ajoutée · Pense à enregistrer', 'ok');
   },
@@ -337,29 +338,6 @@ const actions = {
     await renderAccess();
     toast('Le compte @' + username + ' a été supprimé.', 'ok');
   },
-  'toggle-accreditation-editor': (el) => {
-    const id = el.dataset.userId;
-    const editor = $$('[data-accreditation-editor]').find(
-      (item) => item.dataset.accreditationEditor === id,
-    );
-    if (!editor) return;
-    const opening = editor.hidden;
-    $$('.accreditation-editor').forEach((item) => {
-      item.hidden = true;
-    });
-    $$('[data-action="toggle-accreditation-editor"]').forEach((button) =>
-      button.setAttribute('aria-expanded', 'false'),
-    );
-    if (opening) {
-      editor.hidden = false;
-      editor.querySelector('input:enabled')?.focus();
-      $$('[data-action="toggle-accreditation-editor"]')
-        .filter((button) => button.dataset.userId === id)
-        .forEach((button) => button.setAttribute('aria-expanded', 'true'));
-    } else {
-      editor.closest('.accreditation-manager').querySelector('.accreditation-add').focus();
-    }
-  },
   'save-accreditations': async (el) => {
     if (!canManageAccessUser(currentUser))
       throw new Error('La gestion des accréditations est réservée au CO et à l’ACO.');
@@ -376,6 +354,7 @@ const actions = {
       button.disabled = false;
       throw error;
     }
+    sheets.done(el.closest('.accreditation-editor'));
     await renderAccess();
     toast('Accréditations mises à jour.', 'ok');
   },

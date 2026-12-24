@@ -78,6 +78,7 @@ function renderPortal(origin, index) {
     ['portal-categories', 'Catégories'],
     ['portal-events', 'Événements', 'portal-actions'],
   ]);
+  sheets.prepare($('#portal'));
   const categoryList = $('#portal-category-list');
   if (Number.isInteger(index)) {
     const row = $('.row-item[data-i="' + index + '"]');

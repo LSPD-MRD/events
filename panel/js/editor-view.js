@@ -51,6 +51,7 @@ function sectionHtml(s, i) {
 const renderSections = () => {
   $('#secs').innerHTML =
     ev.sections.map(sectionHtml).join('') || '<p class="empty">Aucune section pour le moment.</p>';
+  sheets.prepare($('#edit'));
 };
 
 const renderEditor = () => {

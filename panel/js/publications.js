@@ -107,6 +107,7 @@ async function renderPublications() {
     dropzone.classList.remove('is-dragging');
     acceptPublicationFile(e.dataTransfer?.files?.[0]);
   });
+  sheets.prepare($('#publications'));
   await loadPublicationsList();
 }
 async function loadPublicationsList() {
@@ -207,6 +208,7 @@ document.addEventListener('submit', async (e) => {
       mime: f.type,
       data,
     });
+    sheets.done(e.target);
     toast('Publication envoyée. Le portail sera actualisé dans environ une minute.', 'ok');
     await renderPublications();
   } catch (err) {

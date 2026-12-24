@@ -120,20 +120,12 @@ document.addEventListener('change', (e) => {
     if (section && e.target.value !== 'html') section.legacyWholeSection = false;
     const i = box.dataset.i;
     renderSections();
-    $('.sec[data-i="' + i + '"] [data-s=type]')?.focus({ preventScroll: true });
+    const type = $('.sec[data-i="' + i + '"] [data-s=type]');
+    sheets.open(type.closest('.sec-body'));
+    type.focus({ preventScroll: true });
     refresh();
   }
 });
-
-document.addEventListener(
-  'toggle',
-  (e) => {
-    const d = e.target;
-    if (d.matches('.sec > details') && ev?.sections[+d.parentElement.dataset.i])
-      ev.sections[+d.parentElement.dataset.i]._c = !d.open;
-  },
-  true,
-);
 
 $('#file').onchange = async (e) => {
   try {
@@ -247,6 +239,7 @@ document.addEventListener('submit', async (e) => {
   button.textContent = 'Mise à jour…';
   try {
     await api.post('/auth/change-password', { currentPassword, newPassword });
+    sheets.done(e.target);
     e.target.reset();
     toast('Mot de passe mis à jour. Ta session reste ouverte.', 'ok');
   } catch (err) {
@@ -266,6 +259,7 @@ document.addEventListener('submit', async (e) => {
   submit.disabled = true;
   try {
     await api.post('/users/create', payload);
+    sheets.done(e.target);
     e.target.reset();
     toast('Compte créé. Communique les identifiants en privé.', 'ok');
     await renderAccess();
