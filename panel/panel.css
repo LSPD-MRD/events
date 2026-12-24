@@ -2517,17 +2517,6 @@ details > summary {list-style:none; display:flex; align-items:center; gap:10px;}
 details > summary::-webkit-details-marker {display:none}
 details > summary::after {content:"+"; margin-left:auto; font-size:1.25rem; color:var(--muted);}
 details[open] > summary::after {content:"−";}
-@media(max-width:699px), (max-height:520px) {
-  .form-sheet:not([hidden]) {
-    inset:auto 0 0;
-    width:100%;
-    max-height:82dvh;
-    padding-bottom:env(safe-area-inset-bottom);
-    border-radius:22px 22px 0 0;
-  }
-  .form-scroll {padding:16px;}
-  .form-sheet > header {padding-block:6px;}
-}
 .sheet-fold {margin-left:auto; font-size:1.4rem;}
 .form-sheet.folded:not([hidden]) {
   inset:auto 12px calc(var(--dock,0px) + 10px + env(safe-area-inset-bottom)) auto;
@@ -2546,7 +2535,7 @@ details[open] > summary::after {content:"−";}
   gap:4px;
 }
 .form-sheet > header.moving {cursor:grabbing;}
-.form-sheet > header h2 {min-width:0; overflow-wrap:anywhere; font-size:1rem;}
+.form-sheet > header h2 {touch-action:none; min-width:0; overflow-wrap:anywhere; font-size:1rem;}
 .sheet-grip {
   flex:none;
   width:36px;
@@ -2566,11 +2555,58 @@ details[open] > summary::after {content:"−";}
   background:radial-gradient(circle,currentColor 1.5px,transparent 1.8px) 0 0/6px 6px;
 }
 .sheet-grip:hover,.sheet-grip:focus-visible {background:var(--subtle);color:var(--ink);}
-@media(max-width:699px),(max-height:520px) {
-  .form-sheet:not([hidden]) {
-    width:min(460px,calc(100vw - 12px));
-    max-height:min(var(--available,100dvh),72dvh,calc(100dvh - var(--dock,0px) - 84px));
-    border-radius:18px;
-    padding-bottom:0;
+
+@keyframes sheet-rise {
+  from { transform:translateY(36px); opacity:0; }
+}
+@media (max-width:699px), (max-width:1024px) and (orientation:portrait), (max-height:520px) and (pointer:coarse) {
+  .form-sheet:not([hidden]):not(.folded) {
+    inset:auto 0 var(--keyboard-gap,0px);
+    margin-inline:auto;
+    width:min(100%,640px);
+    max-height:calc(var(--visible-height,100dvh) - max(12px,env(safe-area-inset-top)));
+    border-radius:24px 24px 0 0;
+    padding-bottom:env(safe-area-inset-bottom);
+    box-shadow:0 -8px 40px #02081833;
+  }
+  .form-sheet > header {
+    position:relative;
+    flex:none;
+    padding:13px 10px 5px 18px;
+    cursor:default;
+  }
+  .form-sheet > header::before {
+    content:"";
+    position:absolute;
+    inset:6px auto auto 50%;
+    transform:translateX(-50%);
+    width:38px;
+    height:4px;
+    border-radius:4px;
+    background:var(--muted);
+    opacity:.55;
+  }
+  .form-sheet .sheet-grip { display:none; }
+  .form-sheet > header button {flex:none; min-width:44px;min-height:44px;}
+  .form-scroll {padding:16px;scroll-padding-block:12px 78px;}
+  .form-scroll :is(input,textarea,select) {font-size: max(16px,1rem);}
+  .form-scroll :is(form > button[type=submit],.access-create-footer,.accreditation-editor-footer,.actions:has(button[type=submit]),[data-action=p-category-add]) {
+    position:sticky;
+    bottom:0;
+    z-index:2;
+    min-height:46px;
+    box-shadow:0 10px 0 8px var(--surface),0 -7px 12px var(--surface);
+  }
+  .form-scroll :is(.access-create-footer,.accreditation-editor-footer,.actions:has(button[type=submit])) {background:var(--surface);}
+  .form-sheet > footer {flex:none;padding:0 12px;}
+  .form-sheet > footer button {min-height:44px;}
+  .form-sheet > footer small {font-size:.75rem;}
+  @media (max-height:480px) {
+    .form-sheet > header {padding-block:7px 0;}
+    .form-sheet > footer small {display:none;}
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    .form-sheet:not([hidden]):not(.folded) {animation:sheet-rise .18s ease-out;}
+    .form-sheet:not(:has(.moving)) {transition:translate .16s ease-out;}
   }
 }

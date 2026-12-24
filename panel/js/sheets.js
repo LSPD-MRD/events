@@ -37,15 +37,22 @@ const sheets = (() => {
   function move(box, x, y, b = bounds(box)) {
     box.style.inset = clamp(y, b.y, b.bottom) + 'px auto auto ' + clamp(x, b.x, b.right) + 'px';
   }
+  const mobile = matchMedia(
+    '(max-width: 699px), (max-width: 1024px) and (orientation: portrait), (max-height: 520px) and (pointer: coarse)',
+  );
+  function fitMobile(box) {
+    const viewport = window.visualViewport;
+    const height = viewport?.height || innerHeight;
+    box.style.inset = '';
+    box.style.setProperty('--visible-height', height + 'px');
+    box.style.setProperty(
+      '--keyboard-gap',
+      Math.max(0, innerHeight - height - (viewport?.offsetTop || 0)) + 'px',
+    );
+  }
   function place({ box, trigger }) {
+    if (mobile.matches) return fitMobile(box);
     const source = trigger?.getBoundingClientRect();
-    box.style.removeProperty('--available');
-    if (source?.width && innerWidth < 700) {
-      const limits = bounds(box);
-      const above = source.top - limits.y - 12;
-      const below = limits.bottom + box.getBoundingClientRect().height - source.bottom - 12;
-      box.style.setProperty('--available', Math.max(320, above, below) + 'px');
-    }
     const b = bounds(box);
     const { width, height } = box.getBoundingClientRect();
     const card = trigger?.closest('article,.sec,.card')?.getBoundingClientRect();
@@ -94,12 +101,22 @@ const sheets = (() => {
   function constrain() {
     if (!active) return;
     const { box } = active;
+    if (mobile.matches) return fitMobile(box);
     const rect = box.getBoundingClientRect();
     move(box, rect.left, rect.top);
   }
   const resize = new ResizeObserver(constrain);
   window.addEventListener('resize', constrain);
   window.visualViewport?.addEventListener('resize', constrain);
+  window.visualViewport?.addEventListener('scroll', () => {
+    if (active && mobile.matches) fitMobile(active.box);
+  });
+  mobile.addEventListener('change', () => {
+    if (!active) return;
+    active.box.style.inset = '';
+    active.previousInset = '';
+    if (!active.box.classList.contains('folded')) place(active);
+  });
   function enableMove(box) {
     const header = $('header', box);
     const grip = $('.sheet-grip', header);
@@ -115,7 +132,7 @@ const sheets = (() => {
         y: e.clientY,
         left: r.left,
         top: r.top,
-        b: bounds(box),
+        b: mobile.matches ? null : bounds(box),
       };
     };
     header.onpointermove = (e) => {
@@ -128,14 +145,27 @@ const sheets = (() => {
         drag.started = true;
         header.classList.add('moving');
       }
+      if (!drag.b) {
+        const distance = box.classList.contains('folded') ? Math.min(0, dy) : Math.max(0, dy);
+        box.style.translate = '0 ' + distance + 'px';
+        return;
+      }
       move(box, drag.left + dx, drag.top + dy, drag.b);
     };
     header.onpointerup =
       header.onpointercancel =
       header.onlostpointercapture =
-        () => {
+        (e) => {
+          if (!drag || drag.id !== e.pointerId) return;
+          const delta = e.clientY - drag.y;
+          const toggle =
+            !drag.b &&
+            e.type === 'pointerup' &&
+            (box.classList.contains('folded') ? delta < -36 : delta > 52);
           drag = null;
           header.classList.remove('moving');
+          box.style.translate = '';
+          if (toggle) $('.sheet-fold', box).click();
         };
     grip.onclick = (e) => {
       if (moved && e.detail) return;
@@ -158,6 +188,7 @@ const sheets = (() => {
     if (!active) return;
     const { box, trigger, node } = active;
     resize.disconnect();
+    box.style.translate = '';
     active = null;
     if (native && box.matches(':popover-open')) box.hidePopover();
     box.hidden = true;
@@ -201,6 +232,7 @@ const sheets = (() => {
     const record = { box, node, trigger };
     const toggle = $('.sheet-fold', box);
     record.fold = (folded) => {
+      if (folded && box.contains(document.activeElement)) toggle.focus({ preventScroll: true });
       box.classList.toggle('folded', folded);
       toggle.setAttribute('aria-expanded', String(!folded));
       toggle.setAttribute('aria-label', folded ? 'Reprendre la saisie' : 'Réduire le formulaire');
