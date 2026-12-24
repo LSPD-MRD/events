@@ -36,6 +36,14 @@ jobs:
           cp index.html sitemap.xml _site/
           cp -r panel public _site/
 
+      - name: Generate responsive publication thumbnails
+        run: |
+          if ! command -v magick >/dev/null && ! command -v convert >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends imagemagick
+          fi
+          bash scripts/build-thumbnails.sh _site
+
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v5
         with:

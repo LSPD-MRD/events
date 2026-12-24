@@ -96,7 +96,52 @@
   });
   const docTitle = document.title;
   let previousCard = null;
-  function showEvent(ev) {
+  // The initial catalogue does not need article HTML or the sanitizer.
+  // Load both only when opening a fiche; never render unsanitized content.
+  let eventAssets;
+  const loadScript = (url) =>
+    new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = url;
+      script.onload = resolve;
+      script.onerror = () => {
+        script.remove();
+        reject(new Error('Ressource indisponible'));
+      };
+      document.head.append(script);
+    });
+  const loadEventAssets = () =>
+    (eventAssets ||= Promise.all([
+      window.EVENT_CONTENT ? Promise.resolve() : loadScript('./public/events-content.js'),
+      window.DOMPurify ? Promise.resolve() : loadScript('./public/vendor/purify.min.js?v=3.4.17'),
+    ]).catch((error) => {
+      eventAssets = null;
+      throw error;
+    }));
+  let eventRequest = 0;
+  async function showEvent(ev) {
+    const request = ++eventRequest;
+    document.title = text(ev.title) + ' · MRD';
+    document.body.classList.add('event-view');
+    root.hidden = true;
+    $('#space-events .section-head').hidden = true;
+    detail.hidden = false;
+    content.setAttribute('aria-busy', 'true');
+    content.innerHTML = '<p class="empty-state" role="status">Chargement de la fiche…</p>';
+    scrollTo(0, 0);
+    back.focus({ preventScroll: true });
+    try {
+      await loadEventAssets();
+    } catch {
+      if (request !== eventRequest) return;
+      content.removeAttribute('aria-busy');
+      content.innerHTML =
+        '<div class="empty-state"><p>Impossible de charger cette fiche.</p><button class="retry-event" type="button">Réessayer</button></div>';
+      content.querySelector('button').onclick = () => showEvent(ev);
+      return;
+    }
+    if (request !== eventRequest) return;
+    content.removeAttribute('aria-busy');
     const data = window.EVENT_CONTENT || {};
     const key = slug(ev);
     const html =
@@ -106,20 +151,19 @@
     if (!MRD.renderEvent(content, html)) {
       content.innerHTML = `<article class="page"><div class="header"><h1>${esc(text(ev.title))}</h1><p>${esc(text(ev.desc) || 'Informations à venir.')}</p></div></article>`;
     }
-    document.title = text(ev.title) + ' · MRD';
-    document.body.classList.add('event-view');
-    root.hidden = true;
-    $('#space-events .section-head').hidden = true;
-    detail.hidden = false;
-    scrollTo(0, 0);
-    back.focus({ preventScroll: true });
+  }
+  function thumbnail(file) {
+    const match = /^public\/uploads\/([a-z0-9._-]+\.(?:png|jpe?g|webp|gif))$/i.exec(file);
+    if (!match) return '';
+    return './public/thumbnails/' + encodeURIComponent(match[1]);
   }
   function card(p, category) {
     const title = esc(String(p.title ?? '').trim() || 'Publication MRD'),
-      file = esc(encodeURI(p.file));
+      file = esc(encodeURI(p.file)),
+      thumb = thumbnail(p.file);
     return `<article class="publication-card">
       <button type="button" class="publication-thumb" data-preview="${esc(p.id)}" aria-haspopup="dialog" aria-label="Aperçu de ${title}">
-        ${p.mime === 'application/pdf' ? `<span aria-hidden="true">${icon('file')} PDF</span>` : `<img src="${file}" alt="" loading="lazy" decoding="async">`}
+        ${p.mime === 'application/pdf' ? `<span aria-hidden="true">${icon('file')} PDF</span>` : `<img src="${thumb ? esc(thumb + '-480.webp') : file}" ${thumb ? `srcset="${esc(thumb + '-480.webp')} 480w, ${esc(thumb + '-960.webp')} 960w" sizes="(max-width: 700px) calc(100vw - 32px), (max-width: 980px) 46vw, 390px" data-original="${file}"` : ''} alt="" width="480" height="270" loading="lazy" decoding="async">`}
         <span class="preview-hint" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></span>
       </button>
       <div class="publication-copy">
@@ -130,6 +174,20 @@
       </div>
     </article>`;
   }
+  // A local preview or a historical deployment may lack the generated thumbnails.
+  $('#catalogue').addEventListener(
+    'error',
+    (event) => {
+      const image = event.target;
+      if (!image.matches?.('img[data-original]')) return;
+      const original = image.dataset.original;
+      delete image.dataset.original;
+      image.removeAttribute('srcset');
+      image.removeAttribute('sizes');
+      image.src = original;
+    },
+    true,
+  );
   const dialog = $('#publication-preview-modal'),
     media = $('#publication-modal-content');
   dialog.querySelector('button').innerHTML = icon('close');
@@ -158,7 +216,13 @@
   const choices = MRD.createMenuSheet('categories');
   choices.title.textContent = 'Rubriques';
   categoryTrigger.insertAdjacentHTML('beforeend', icon('down'));
-  categoryTrigger.addEventListener('click', () => choices.dialog.showModal());
+  categoryTrigger.addEventListener('click', () => {
+    categoryTrigger.setAttribute('aria-expanded', 'true');
+    choices.dialog.showModal();
+  });
+  choices.dialog.addEventListener('close', () =>
+    categoryTrigger.setAttribute('aria-expanded', 'false'),
+  );
   for (const category of categories) {
     const { id } = category;
     const button = document.createElement('button');
@@ -301,6 +365,8 @@
       }
     }
     if (!detail.hidden) {
+      eventRequest++;
+      content.removeAttribute('aria-busy');
       detail.hidden = true;
       root.hidden = false;
       content.replaceChildren();

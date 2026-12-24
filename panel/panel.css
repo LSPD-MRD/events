@@ -518,15 +518,18 @@ select {
     background: var(--raised);
   }
   select::picker-icon {
-    content: '';
+    content: "";
     display: block;
     flex: 0 0 18px;
     width: 18px;
     height: 18px;
     margin-inline-start: auto;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23758090' stroke-width='2'%3E%3Cpath d='m5 7 5 5 5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23758090' stroke-width='2'%3E%3Cpath d='m5 7 5 5 5-5'/%3E%3C/svg%3E")
+      center / contain no-repeat;
   }
-  select:open::picker-icon { transform: rotate(180deg); }
+  select:open::picker-icon {
+    transform: rotate(180deg);
+  }
 }
 input[type="checkbox"] {
   accent-color: var(--blue);
@@ -2415,5 +2418,57 @@ button.ws-home-row:hover strong,
   }
   .popover {
     max-height: 70dvh;
+  }
+}
+
+/* On phones the editor occupies the viewport, not two stacked sticky toolbars. */
+@media (max-width: 699px) {
+  .layout {
+    margin-top: 18px;
+  }
+  .editor-tools {
+    position: relative;
+    top: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px;
+    padding: 0;
+    margin: 0;
+  }
+  .editor-tools .btn {
+    width: 100%;
+    justify-content: center;
+    padding-inline: 5px;
+    font-size: 0.8125rem;
+  }
+  .editor-tools .btn svg {
+    width: 16px;
+    height: 16px;
+  }
+  .editor-tools .preview-toggle {
+    margin: 0;
+  }
+  #edit :is(input, select, textarea, summary, .card button) {
+    scroll-margin-top: 12px;
+  }
+  #edit .page-intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #edit #publish {
+    width: 100%;
+    justify-content: center;
+  }
+  .login-screen {
+    align-items: start;
+    padding-top: clamp(28px, 8vh, 68px);
+  }
+  .login-card {
+    box-shadow: none;
+  }
+}
+@container workspace (max-width: 17.5rem) {
+  .editor-tools {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

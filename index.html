@@ -28,11 +28,12 @@
       as="font"
       type="font/woff2"
       crossorigin
+      media="(min-width: 701px)"
     />
     <script src="./public/ui.js?v=20261223"></script>
-    <link rel="stylesheet" href="./public/base.css?v=20261223" />
+    <link rel="stylesheet" href="./public/base.css?v=20261224c" />
     <link rel="stylesheet" href="./public/style.css?v=20261222" />
-    <link rel="stylesheet" href="./public/app.css?v=20261224b" />
+    <link rel="stylesheet" href="./public/app.css?v=20261224c" />
   </head>
   <body>
     <a class="skip" href="#catalogue">Accéder aux publications</a>
@@ -68,8 +69,12 @@
               id="category-trigger"
               aria-haspopup="dialog"
               aria-controls="categories"
+              aria-expanded="false"
             >
-              <span class="sr-only">Changer de rubrique. </span><span id="category-name"></span>
+              <span class="category-trigger-copy"
+                ><span class="category-kicker">Rubriques du portail</span
+                ><span id="category-name"></span
+              ></span>
             </button>
           </h2>
         </div>
@@ -102,14 +107,12 @@
         <button type="button" class="round-btn" aria-label="Fermer l’aperçu" autofocus></button>
       </header>
       <div id="publication-modal-content"></div>
-      <a target="_blank" rel="noopener">Ouvrir le document</a>
+      <a target="_blank" rel="noopener" href="#catalogue">Ouvrir le document</a>
     </dialog>
     <script defer src="./public/events-data.js"></script>
-    <script defer src="./public/events-content.js"></script>
     <script defer src="./public/publications-data.js"></script>
     <script defer src="./public/portal-settings.js"></script>
-    <script defer src="./public/vendor/purify.min.js?v=3.4.17"></script>
-    <script defer src="./public/script.js?v=20261224"></script>
-    <script defer src="./public/visit-stats.js?v=20261102a"></script>
+    <script defer src="./public/script.js?v=20261224c"></script>
+    <script defer src="./public/visit-stats.js?v=20261224c"></script>
   </body>
 </html>

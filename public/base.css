@@ -394,3 +394,26 @@ body:has(dialog:modal) {
     outline: 2px solid Highlight;
   }
 }
+
+/* Use the platform's native UI font on small screens; avoid downloading Inter there. */
+@media (max-width: 700px) {
+  body {
+    font-family:
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      sans-serif;
+  }
+  .site-bar,
+  dialog::backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .site-bar {
+    background: var(--surface);
+  }
+  dialog {
+    max-height: calc(100dvh - 16px);
+  }
+}

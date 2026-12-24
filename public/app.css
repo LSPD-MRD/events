@@ -607,3 +607,121 @@ dialog a:hover {
     margin-block: 0;
   }
 }
+
+/* A clear, single-tap category control with a larger hit area. */
+.category-trigger-copy {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.category-kicker {
+  font-size: 0.75rem;
+  font-weight: 550;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.compact #category-trigger {
+  min-height: 64px;
+  padding: 12px 15px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.compact #category-trigger:hover {
+  border-color: var(--field-line);
+}
+.compact #category-trigger svg {
+  color: var(--muted);
+  width: 22px;
+  height: 22px;
+}
+.retry-event {
+  min-height: 44px;
+  color: var(--blue);
+  text-decoration: underline;
+}
+@media (max-width: 700px) {
+  .hero {
+    background: linear-gradient(120deg, #16263d, #0c1421);
+  }
+  .hero .wrap {
+    padding-block: 20px 24px;
+  }
+  .hero .wrap::before,
+  .hero .wrap::after {
+    display: none;
+  }
+  .hero h1 {
+    font-size: clamp(1.75rem, 8.3vw, 3rem);
+    margin-block: 9px 10px;
+  }
+  .hero p {
+    max-width: 46ch;
+    font-size: 0.9rem;
+  }
+  .compact #category-trigger {
+    margin-top: 16px;
+    font-size: clamp(1.1rem, 5vw, 1.4rem);
+  }
+  .filter-row {
+    gap: 3px;
+  }
+  .event-grid {
+    gap: 9px;
+  }
+  .event-card {
+    padding: 14px;
+    gap: 6px;
+  }
+  .event-card strong {
+    font-size: 1rem;
+    text-wrap: pretty;
+  }
+  .event-heading {
+    gap: 10px;
+  }
+  .event-card-icon {
+    font-size: 1.375rem;
+  }
+  .event-group + .event-group {
+    margin-top: 24px;
+  }
+  .publication-copy {
+    padding: 14px;
+    gap: 8px;
+  }
+  .publication-card a,
+  #publication-preview-modal a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  #publication-preview-modal {
+    width: 100%;
+    max-width: 100%;
+    margin: auto auto 0;
+    border-radius: 20px 20px 0 0;
+  }
+  #publication-preview-modal[open] {
+    height: min(94dvh, 760px);
+  }
+  #publication-preview-modal a {
+    margin-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+}
+@media (hover: none) {
+  .publication-thumb .preview-hint {
+    opacity: 1;
+    inset: auto 10px 10px auto;
+    width: 44px;
+    height: 44px;
+    border: 1px solid rgb(255 255 255 / 28%);
+    border-radius: 12px;
+    background: rgb(5 15 30 / 73%);
+  }
+  .preview-hint svg {
+    width: 21px;
+    height: 21px;
+    filter: none;
+  }
+}

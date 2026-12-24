@@ -88,7 +88,9 @@ async function setup(browser, width = 390, theme = "dark", login = false, role =
   const page = await ctx.newPage();
   page.setDefaultTimeout(5000);
   const faults = [],
-    apiCalls = [];
+    apiCalls = [],
+    requests = [];
+  page.on("request", (request) => requests.push(new URL(request.url()).pathname));
   page.on("console", (msg) => {
     if (msg.type() === "error") faults.push(msg.text());
   });
@@ -139,6 +141,13 @@ async function setup(browser, width = 390, theme = "dark", login = false, role =
       root,
       decodeURIComponent(p.slice(8)) + (p.endsWith("/") ? "index.html" : ""),
     );
+    // Local checkout has no generated Pages artifact. Mock a responsive thumbnail
+    // using the original fixture; the build script is verified independently.
+    const thumbnail = p.match(/\/public\/thumbnails\/([a-z0-9._-]+)-(?:480|960)\.webp$/i);
+    if (thumbnail && !fs.existsSync(file)) {
+      const original = path.join(root, "public/uploads", thumbnail[1]);
+      return r.fulfill({ path: original });
+    }
     if (!file.startsWith(root + path.sep) || !fs.existsSync(file)) {
       faults.push("404 " + p);
       return r.fulfill({ status: 404, body: "" });
@@ -153,7 +162,7 @@ async function setup(browser, width = 390, theme = "dark", login = false, role =
     },
     { theme, login },
   );
-  return { page, ctx, faults, apiCalls };
+  return { page, ctx, faults, apiCalls, requests };
 }
 
 let scans = 0;
@@ -280,7 +289,7 @@ async function checkAccountButton(page, hasPhoto) {
 }
 
 async function check(browser, width, theme) {
-  const { page, ctx, faults, apiCalls } = await setup(browser, width, theme);
+  const { page, ctx, faults, apiCalls, requests } = await setup(browser, width, theme);
   const see = async (name) => {
     await audit(page, width + " " + name);
     assert.deepEqual(await page.locator(".toast.err").allTextContents(), []);
@@ -301,6 +310,15 @@ async function check(browser, width, theme) {
   try {
     await page.goto(base);
     await see("home");
+    assert.ok(
+      !requests.some((url) => /events-content\.js|purify\.min\.js/.test(url)),
+      "Event-only assets must not load on the catalogue",
+    );
+    if (width <= 700)
+      assert.ok(
+        !requests.some((url) => url.endsWith("inter-latin.woff2")),
+        "Mobile should use the native system font without downloading Inter",
+      );
     assert.ok(
       await page.locator(".event-card").evaluateAll((cards) =>
         cards.every((card) => {
@@ -323,7 +341,9 @@ async function check(browser, width, theme) {
     assert.equal(await page.locator("[aria-pressed=true][data-filter=soon]").count(), 1);
     await click("[data-filter=all]");
     await click(".event-card");
-    await wait("#back-events");
+    await wait("#event-content .page");
+    assert.ok(requests.some((url) => url.endsWith("events-content.js")));
+    assert.ok(requests.some((url) => url.endsWith("purify.min.js")));
     const hash = new URL(page.url()).hash;
     await see("event");
     await click("#back-events");
@@ -350,20 +370,31 @@ async function check(browser, width, theme) {
         const line = getComputedStyle(tab, "::after");
         const bounds = tab.getBoundingClientRect();
         return (
-          Math.abs(bounds.left + parseFloat(line.left) - label.left) < 1 &&
-          Math.abs(parseFloat(line.width) - label.width) < 1 &&
-          parseFloat(line.height) === 3 &&
+          Math.abs(parseFloat(line.left)) < 1 &&
+          Math.abs(parseFloat(line.width) - bounds.width) < 1 &&
+          parseFloat(line.height) === 2 &&
           parseFloat(line.bottom) === 0 &&
           Math.abs(bounds.bottom - tab.closest("#category-nav").getBoundingClientRect().bottom) <
             1 &&
-          Math.abs(label.top + label.bottom - bounds.top - bounds.bottom) < 2
+          Math.abs(label.top + label.bottom - bounds.top - bounds.bottom) < 6
         );
       });
       assert.ok(aligned, "Selected tab must align its label and underline with the baseline");
     }
     await wait(".publication-thumb");
     await see("documents");
+    const thumb = page.locator(".publication-thumb img").first();
+    await thumb.evaluate((image) => image.decode());
+    assert.match(
+      await thumb.evaluate((image) => image.currentSrc),
+      /thumbnails\/.+-(480|960)\.webp$/,
+    );
+    const original = await thumb.getAttribute("data-original");
+    assert.ok(!requests.some((url) => url.endsWith("/" + original)));
     await click(".publication-thumb");
+    assert.ok(
+      (await page.locator("#publication-modal-content img").getAttribute("src")) === original,
+    );
     await see("publication dialog");
     await page.keyboard.press("Escape");
     assert.equal(
@@ -434,7 +465,7 @@ async function check(browser, width, theme) {
     const layout = await eventLayout(preview);
     assert.equal(layout.width, width >= 1040 ? 1280 : width);
     assert.equal(layout.theme, theme);
-    assert.deepEqual(layout.fonts, [["Inter", "loaded"]]);
+    assert.deepEqual(layout.fonts, [["Inter", layout.width <= 700 ? "unloaded" : "loaded"]]);
     if (width < 1040) await page.keyboard.press("Escape");
     else await click("#preview [data-action=toggle-preview]");
     await page.waitForSelector("#preview", { state: "hidden" });
