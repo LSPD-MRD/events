@@ -747,7 +747,7 @@ document.addEventListener('click', async (e) => {
         isEvent ? wsEventForm(item) : wsTaskForm(item),
       );
       const form = $(selector);
-      sheets.editor(form,b.isConnected ? b : $('[data-ws-action="new-'+type+'"]'));
+      sheets.editor(form, b.isConnected ? b : $('[data-ws-action="new-' + type + '"]'));
       return;
     }
     if (action === 'delete-event' || action === 'delete-task') {

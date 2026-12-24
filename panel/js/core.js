@@ -3,7 +3,9 @@ try {
   localStorage.removeItem('mrdpanel-session');
 } catch {}
 const KEY = {
-  get draft() {return 'mrdpanel-draft:'+currentUser?.id;},
+  get draft() {
+    return 'mrdpanel-draft:' + currentUser?.id;
+  },
   access: 'mrdpanel-config',
   token: 'mrdpanel-session',
   activeTab: 'mrdpanel-active-tab',

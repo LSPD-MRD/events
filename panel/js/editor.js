@@ -45,7 +45,7 @@ function mutate(origin, f) {
     action === 'add'
       ? $('#secs .sec:last-child')
       : $$('#secs .sec')[Math.min(next, ev.sections.length - 1)];
-  if(action==='add') sheets.open($('.sec-body',section));
+  if (action === 'add') sheets.open($('.sec-body', section));
   const target =
     action === 'add'
       ? section?.querySelector('[data-s=title]')
