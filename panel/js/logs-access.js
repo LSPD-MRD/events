@@ -56,6 +56,85 @@ const renderLogs = async () => {
   }
 };
 
+function accreditationPicker(user, selected, allowed) {
+  if (user.role === 'owner') return '<small>Toutes les accréditations sont attribuées.</small>';
+  if (!user.active || Number(user.id) === Number(currentUser.id)) return '';
+  const options = Object.keys(ACCREDITATION_META).map((name) => {
+    const locked = !allowed.includes(name);
+    return `<label class="accreditation-option">
+      <input type="checkbox" name="accreditations" value="${esc(name)}" ${selected.includes(name) ? 'checked' : ''} ${locked ? 'disabled' : ''}>
+      <span>${esc(name)}</span>
+      ${locked ? '<span class="accreditation-lock" title="Indisponible à ce grade">' + icon('lock') + '<span class="sr-only">Indisponible à ce grade</span></span>' : ''}
+    </label>`;
+  });
+  return `<details class="accreditation-manager" name="access-accreditations" data-user-id="${esc(user.id)}">
+    <summary><span>Accréditations<span class="sr-only"> de ${esc(user.username)}</span></span>
+      <span class="accreditation-count"></span>${icon('down')}
+    </summary>
+    <div class="accreditation-options">${options.join('')}</div>
+    <div class="accreditation-editor-footer">
+      <button type="button" class="btn sm" data-reset>Annuler</button>
+      <button type="button" class="btn primary sm" data-save disabled>Enregistrer</button>
+    </div>
+  </details>`;
+}
+
+function bindAccreditations(picker) {
+  const id = picker.dataset.userId;
+  const inputs = $$('input', picker);
+  const summary = $('summary', picker);
+  const save = $('[data-save]', picker);
+  const cancel = $('[data-reset]', picker);
+  const editable = inputs.filter((input) => !input.disabled);
+  function update(message, dirty) {
+    $('.accreditation-count', picker).textContent = String(
+      inputs.filter((el) => el.checked).length,
+    );
+    summary.classList.toggle('has-draft', dirty);
+    summary.title = message;
+    save.disabled = !dirty;
+  }
+  update('', false);
+  const draft = sheets.trackDraft(picker, 'accreditations', id, update);
+  function collapse() {
+    picker.open = false;
+    summary.focus({ preventScroll: true });
+  }
+  cancel.onclick = () => {
+    draft.reset();
+    collapse();
+  };
+  picker.addEventListener('toggle', () => {
+    if (picker.open) picker.scrollIntoView({ block: 'nearest' });
+  });
+  picker.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && picker.open) {
+      event.preventDefault();
+      collapse();
+    }
+  });
+  save.onclick = async () => {
+    if (!canManageAccessUser(currentUser)) return;
+    const accreditations = editable.filter((el) => el.checked).map((el) => el.value);
+    const controls = [...editable, save, cancel];
+    for (const control of controls) control.disabled = true;
+    try {
+      const result = await api.post('/users/accreditations', { id, accreditations });
+      const saved = result.user?.accreditations ?? accreditations;
+      for (const input of inputs) input.checked = saved.includes(input.value);
+      $('.accreditation-tags', picker.closest('article')).innerHTML = accreditationTags(saved);
+      draft.commit();
+      if (picker.open) collapse();
+      toast('Accréditations mises à jour.', 'ok');
+    } catch (error) {
+      save.disabled = false;
+      toast(error.message, 'err');
+    } finally {
+      for (const control of [...editable, cancel]) control.disabled = false;
+    }
+  };
+}
+
 const renderAccess = async () => {
   const c = api.cfg();
   const owner = currentUser?.role === 'owner' && currentUser?.grade === 'Commanding Officer';
@@ -370,26 +449,13 @@ const renderAccess = async () => {
             <small>@${esc(u.username)} <span>·</span> ${esc(u.grade)} <span>·</span> ${esc(u.role)} <span>·</span> <i class="${u.active ? 'status-active' : 'status-disabled'}">${u.active ? 'Actif' : 'Désactivé'}</i></small>
             <div class="accreditation-tags">${accreditationTags(selected)}</div>
             <small class="access-last-login">${u.last_login_at ? 'Dernière connexion · ' + esc(dateTimeLabel(u.last_login_at)) : 'Aucune connexion enregistrée'}</small>
-            ${
-              u.role === 'owner'
-                ? '<small>Toutes les accréditations sont attribuées.</small>'
-                : `<div class="accreditation-manager"><button type="button" class="accreditation-add" data-action="toggle-accreditation-editor" data-user-id="${esc(u.id)}" aria-expanded="false" aria-label="Ajouter ou modifier les accréditations de ${esc(u.username)}" title="Ajouter ou modifier les accréditations">${icon('plus')}</button><div class="accreditation-manager-copy"><span>Accréditations</span><small>${selected.length ? selected.length + ' attribuée' + (selected.length > 1 ? 's' : '') : 'Aucune accréditation'}</small></div><div class="accreditation-editor" data-accreditation-editor="${esc(u.id)}" hidden><div class="accreditation-editor-head"><div><strong>Attribuer les accréditations</strong><small>Sélectionne une ou plusieurs accréditations.</small></div><button type="button" class="accreditation-close" data-action="toggle-accreditation-editor" data-user-id="${esc(u.id)}" aria-label="Fermer">${icon('close')}</button></div><div class="accreditation-options">${Object.keys(
-                    ACCREDITATION_META,
-                  )
-                    .map(
-                      (name) =>
-                        `<label class="accreditation-option ${allowed.includes(name) ? '' : 'is-unavailable'}"><input type="checkbox" data-accreditation-user="${esc(u.id)}" value="${esc(name)}" ${selected.includes(name) ? 'checked' : ''} ${!allowed.includes(name) || !u.active ? 'disabled' : ''}><span>${esc(name)}</span>${!allowed.includes(name) ? '<small>Non accessible à ce grade</small>' : ''}</label>`,
-                    )
-                    .join(
-                      '',
-                    )}</div><div class="accreditation-editor-footer"><span>Les changements prennent effet après enregistrement.</span><button type="button" class="btn primary sm" data-action="save-accreditations" data-user-id="${esc(u.id)}" ${!u.active || Number(u.id) === Number(currentUser.id) ? 'disabled' : ''}>Enregistrer</button></div></div></div>`
-            }
+            ${accreditationPicker(u, selected, allowed)}
           </div>
           <button class="btn danger access-user-action ${u.active ? '' : 'access-user-delete'}" data-action="${u.active ? 'user-disable' : 'user-delete-inactive'}" data-user-id="${esc(u.id)}" data-user-name="${esc(u.username)}" ${Number(u.id) === Number(currentUser.id) || u.role === 'owner' ? 'disabled' : ''}>${u.active ? 'Désactiver' : u.role === 'owner' ? 'Compte protégé' : 'Supprimer définitivement'}</button>
         </article>`;
         })
         .join('') || '<p class="empty">Aucun compte n’a été créé.</p>';
-    sheets.prepare($('#users-list'));
+    $$('.accreditation-manager', $('#users-list')).forEach(bindAccreditations);
     hydrateAvatars($('#users-list'));
   } catch (e) {
     if ($('#users-list')) $('#users-list').textContent = e.message;

@@ -9,7 +9,7 @@ const sheets = (() => {
       (el) =>
         !el.disabled &&
         !['password', 'file', 'hidden', 'submit', 'button'].includes(el.type) &&
-        (el.name || el.id || el.dataset.accreditationUser),
+        (el.name || el.id),
     );
   const keyOf = (el) => (el.type === 'checkbox' ? el.value : el.name || el.id);
   const valueOf = (el) => (el.type === 'checkbox' ? el.checked : el.value);
@@ -324,9 +324,6 @@ const sheets = (() => {
       trigger.onclick = () => (active === record ? close() : show(record));
     }
     if (!kind || !currentUser?.id) return record;
-    const key = JSON.stringify(['mrd-form-v1', currentUser.id, kind, instance]);
-    const controls = fields(node);
-    const initial = new Map(controls.map((el) => [el, valueOf(el)]));
     const footer = document.createElement('footer');
     footer.innerHTML =
       '<small role="status"></small><button type="button" hidden>Effacer le brouillon</button>';
@@ -338,13 +335,24 @@ const sheets = (() => {
       clear.hidden = !dirty;
       trigger?.classList.toggle('has-draft', dirty);
     }
+    const draft = trackDraft(node, kind, instance, mark);
+    record.forget = draft.forget;
+    clear.onclick = () => {
+      draft.reset();
+      fields(node)[0]?.focus();
+    };
+    return record;
+  }
+  function trackDraft(node, kind, instance, mark) {
+    const key = JSON.stringify(['mrd-form-v1', currentUser.id, kind, instance]);
+    const controls = fields(node);
+    const initial = new Map(controls.map((el) => [el, valueOf(el)]));
     function forget() {
       try {
         sessionStorage.removeItem(key);
       } catch {}
       mark('', false);
     }
-    record.forget = forget;
     function save() {
       const changes = controls.filter((el) => valueOf(el) !== initial.get(el));
       if (!changes.length) return forget();
@@ -381,12 +389,17 @@ const sheets = (() => {
     node.addEventListener('input', save);
     node.addEventListener('change', save);
     node.addEventListener('reset', forget);
-    clear.onclick = () => {
-      apply(new Map(controls.map((el) => [keyOf(el), initial.get(el)])));
-      forget();
-      controls[0]?.focus();
+    return {
+      forget,
+      reset() {
+        apply(new Map(controls.map((el) => [keyOf(el), initial.get(el)])));
+        forget();
+      },
+      commit() {
+        for (const el of controls) initial.set(el, valueOf(el));
+        forget();
+      },
     };
-    return record;
   }
   function launch(node, title, kind, trigger, instance, action = 'edit') {
     if (!node || records.has(node)) return;
@@ -427,17 +440,6 @@ const sheets = (() => {
     launch($('#display-profile-form', root), 'Modifier mon profil', 'profile');
     launch($('#change-password-form', root), 'Modifier le mot de passe');
     launch($('#publication-form', root), 'Créer une publication', 'publication', null, '', 'plus');
-    for (const node of $$('[data-accreditation-editor]', root)) {
-      const trigger = $('.accreditation-add', node.parentElement);
-      trigger.removeAttribute('data-action');
-      launch(
-        node,
-        trigger.getAttribute('aria-label'),
-        'accreditations',
-        trigger,
-        node.dataset.accreditationEditor,
-      );
-    }
   }
   function editor(node, trigger) {
     const title = $('h3', node).textContent;
@@ -492,6 +494,7 @@ const sheets = (() => {
   });
   return {
     prepare,
+    trackDraft,
     editor,
     close,
     done,

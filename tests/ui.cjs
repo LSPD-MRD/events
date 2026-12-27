@@ -544,9 +544,44 @@ async function check(browser, width, theme) {
     await see("statistics");
     await click('[data-hours="72"]');
     await section("access-accounts");
-    await click(".accreditation-add");
+    const picker = page.locator('.accreditation-manager[data-user-id="3"]');
+    const toggle = picker.locator("summary");
+    const save = picker.locator("[data-save]");
+    const interagency = picker.getByText("Interagency", { exact: true });
+    const accounts = apiCalls.filter((p) => p === "/users/list").length;
+    await toggle.click();
+    assert.equal(await page.locator(".form-sheet:visible").count(), 0);
+    assert.equal(await picker.locator("input:visible").count(), 4);
+    assert.ok(await picker.locator('input[value="Public Information"]').isDisabled());
+    assert.ok(await save.isDisabled());
+    await interagency.click();
+    assert.equal(await picker.locator(".accreditation-count").textContent(), "2");
     await see("access");
-    await click(".form-sheet:visible .sheet-dismiss");
+    await page.keyboard.press("Escape");
+    assert.ok(await toggle.evaluate((el) => el === document.activeElement));
+    await toggle.press("Enter");
+    await picker.locator("[data-reset]").click();
+    await toggle.click();
+    assert.ok(await save.isDisabled());
+    assert.equal(await picker.locator("input:checked").count(), 1);
+    await interagency.click();
+    const sent = page.waitForRequest(
+      (r) => r.method() === "POST" && r.url().endsWith("/users/accreditations"),
+    );
+    await save.click();
+    assert.deepEqual((await sent).postDataJSON(), {
+      id: "3",
+      accreditations: ["Media Relations", "Interagency"],
+    });
+    await save.waitFor({ state: "hidden" });
+    assert.equal(apiCalls.filter((p) => p === "/users/list").length, accounts);
+    assert.equal(apiCalls.filter((p) => p === "/users/accreditations").length, 1);
+    const account = page.locator(".access-user-card").filter({ has: picker });
+    assert.equal(await account.locator(".accreditation-tag").count(), 2);
+    await toggle.click();
+    await interagency.click();
+    await picker.locator("[data-reset]").click();
+    assert.equal(await picker.locator("input:checked").count(), 2);
     await nav("logs");
     await see("logs");
     await nav("effectif");

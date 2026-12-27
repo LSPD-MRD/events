@@ -332,8 +332,6 @@
 .ws-event-modal-head,
 .ws-event-modal-section-head,
 .access-list-head,
-.accreditation-editor-head,
-.accreditation-editor-footer,
 .preview-bar,
 .ws-month-toolbar,
 .ws-calendar-menu-row,
@@ -553,8 +551,6 @@ input[type="checkbox"] {
 .chip,
 .icon,
 .ws-icon-button,
-.accreditation-close,
-.accreditation-add,
 .toast-close {
   display: inline-flex;
   align-items: center;
@@ -575,8 +571,6 @@ input[type="checkbox"] {
 .chip:hover,
 .icon:enabled:hover,
 .ws-icon-button:hover,
-.accreditation-add:hover,
-.accreditation-close:hover,
 .toast-close:hover {
   border-color: var(--field-line);
   background-color: var(--line);
@@ -607,8 +601,6 @@ input[type="checkbox"] {
 }
 .icon,
 .ws-icon-button,
-.accreditation-close,
-.accreditation-add,
 .toast-close {
   width: 40px;
   min-height: 40px;
@@ -616,7 +608,7 @@ input[type="checkbox"] {
   flex: none;
   border-radius: 10px;
 }
-:is(.icon, .btn, .accreditation-add, .accreditation-close, .ws-icon-button, .toast-close) svg {
+:is(.icon, .btn, .ws-icon-button, .toast-close) svg {
   width: 18px;
   height: 18px;
 }
@@ -747,15 +739,11 @@ details[open] > summary {
   .chip,
   .icon,
   .ws-icon-button,
-  .accreditation-close,
-  .accreditation-add,
   .toast-close {
     min-height: 44px;
   }
   .icon,
   .ws-icon-button,
-  .accreditation-close,
-  .accreditation-add,
   .toast-close {
     width: 44px;
   }
@@ -1284,8 +1272,7 @@ details[open] > summary {
   gap: 16px;
 }
 .profile-edit-identity,
-.access-user-details,
-.accreditation-manager-copy {
+.access-user-details {
   display: grid;
   min-width: 0;
   gap: 5px;
@@ -1406,42 +1393,113 @@ details[open] > summary {
   color: var(--positive);
 }
 .accreditation-manager {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 8px;
-}
-.accreditation-manager-copy {
-  font-size: 0.875rem;
-  gap: 0;
-}
-.accreditation-editor {
-  flex: 1 0 100%;
-  max-width: 100%;
-  padding: 16px;
-  border-radius: 14px;
+  margin-top: 5px;
+  width: min(100%, 32rem);
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
   background: var(--subtle);
-  display: grid;
-  gap: 12px;
 }
-.accreditation-editor-head {
-  flex-wrap: nowrap;
+details.accreditation-manager > summary {
+  padding: 8px 12px;
+  border-radius: 11px;
+  font-size: 0.875rem;
+  margin-bottom: 0;
 }
-.accreditation-editor-head small {
-  display: block;
+.accreditation-manager > summary::after {
+  display: none;
 }
-.accreditation-editor-footer {
-  font-size: 0.8125rem;
+.accreditation-manager > summary svg {
   color: var(--muted);
+}
+.accreditation-manager[open] > summary svg {
+  transform: rotate(180deg);
+}
+.accreditation-count {
+  margin-left: auto;
+  min-width: 24px;
+  padding: 2px 6px;
+  border-radius: 20px;
+  text-align: center;
+  font-size: 0.8125rem;
+  background: var(--raised);
+  color: var(--muted);
+}
+.accreditation-manager .has-draft .accreditation-count {
+  background: var(--tint);
+  color: var(--accent);
+}
+.accreditation-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  padding: 0 8px;
+  gap: 6px;
 }
 .accreditation-option {
-  flex-wrap: wrap;
-  gap: 6px;
-  padding-block: 6px;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  font-size: 0.84375rem;
+  font-weight: 540;
+  line-height: 1.35;
+  touch-action: manipulation;
 }
-.accreditation-option.is-unavailable {
+@media (forced-colors: none) {
+  .accreditation-option input {
+    appearance: none;
+    display: grid;
+    place-items: center;
+    border-radius: 6px;
+    border: 1.5px solid var(--field-line);
+    cursor: inherit;
+  }
+  .accreditation-option input:checked {
+    background: var(--blue);
+    border-color: var(--blue);
+  }
+  .accreditation-option input:checked::before {
+    content: "";
+    width: 6px;
+    height: 11px;
+    border: solid var(--surface);
+    border-width: 0 2px 2px 0;
+    transform: translateY(-1px) rotate(45deg);
+  }
+}
+.accreditation-option:has(:checked) {
+  border-color: color-mix(in srgb, var(--blue) 42%, var(--line));
+  background: color-mix(in srgb, var(--blue) 9%, var(--surface));
+}
+.accreditation-option:has(.accreditation-lock) {
   color: var(--muted);
+  cursor: not-allowed;
+  border-color: transparent;
+  background: transparent;
+}
+.accreditation-lock {
+  display: flex;
+  margin-left: auto;
+}
+.accreditation-lock svg:not(.visit-chart) {
+  width: 15px;
+  height: 15px;
+}
+@media (hover: hover) {
+  .accreditation-manager > summary:hover {
+    color: var(--blue);
+  }
+  .accreditation-option:has(:enabled):hover {
+    border-color: var(--blue);
+  }
+}
+.accreditation-editor-footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 8px 8px;
 }
 /* Analytics and activity */
 .visit-chart-wrap {
@@ -1601,14 +1659,9 @@ th {
     justify-content: center;
     gap: 8px;
   }
-  .accreditation-editor {
-    padding: 12px;
-  }
-  .accreditation-option {
-    min-height: 44px;
-  }
   .accreditation-editor-footer .btn {
-    width: 100%;
+    flex: 1;
+    padding-inline: 8px;
   }
   .visit-range {
     width: 100%;
@@ -2460,7 +2513,7 @@ button.ws-home-row:hover strong,
   text-align:left;
 }
 .form-launch:hover { background:var(--raised); }
-.form-launch.has-draft::after,.accreditation-add.has-draft::after {
+.form-launch.has-draft::after {
   content:"";
   width:7px;
   height:7px;
@@ -2502,10 +2555,10 @@ button.ws-home-row:hover strong,
 .form-sheet > footer:has(button[hidden]):has(small:empty) {display:none}
 .form-sheet > footer button {background:none; color:var(--negative); font-size:.8125rem; padding:6px;}
 .form-scroll {overflow:auto; overscroll-behavior:contain; padding:20px; min-height:0;}
-.form-scroll > :is(.ws-editor-form,.card-body,.accreditation-editor,.portal-category-add) {
+.form-scroll > :is(.ws-editor-form,.card-body,.portal-category-add) {
   padding:0; margin:0; border:0; background:none; box-shadow:none;
 }
-.form-scroll :is(.ws-form-top,.accreditation-editor-head) {display:none}
+.form-scroll .ws-form-top {display:none}
 .form-scroll :is(.ws-form-grid,.portal-category-add-fields,.access-create-form,.profile-display-fields,.portal-category-add) {
   grid-template-columns:minmax(0,1fr);
 }
@@ -2611,14 +2664,14 @@ details[open] > summary::after {content:"−";}
   .form-sheet > header button {flex:none; min-width:44px;min-height:44px;}
   .form-scroll {padding:16px;scroll-padding-block:12px 78px;}
   .form-scroll :is(input,textarea,select) {font-size: max(16px,1rem);}
-  .form-scroll :is(form > button[type=submit],.access-create-footer,.accreditation-editor-footer,.actions:has(button[type=submit]),[data-action=p-category-add]) {
+  .form-scroll :is(form > button[type=submit],.access-create-footer,.actions:has(button[type=submit]),[data-action=p-category-add]) {
     position:sticky;
     bottom:0;
     z-index:2;
     min-height:46px;
     box-shadow:0 10px 0 8px var(--surface),0 -7px 12px var(--surface);
   }
-  .form-scroll :is(.access-create-footer,.accreditation-editor-footer,.actions:has(button[type=submit])) {background:var(--surface);}
+  .form-scroll :is(.access-create-footer,.actions:has(button[type=submit])) {background:var(--surface);}
   .form-sheet > footer {flex:none;padding:0 12px;}
   .form-sheet > footer button {min-height:44px;}
   .form-sheet > footer small {font-size:.75rem;}
