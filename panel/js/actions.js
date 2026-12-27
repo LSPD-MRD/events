@@ -338,24 +338,4 @@ const actions = {
     await renderAccess();
     toast('Le compte @' + username + ' a été supprimé.', 'ok');
   },
-  'save-accreditations': async (el) => {
-    if (!canManageAccessUser(currentUser))
-      throw new Error('La gestion des accréditations est réservée au CO et à l’ACO.');
-    const id = el.dataset.userId;
-    const inputs = Array.from(document.querySelectorAll('[data-accreditation-user]')).filter(
-      (input) => input.dataset.accreditationUser === id,
-    );
-    const accreditations = inputs.filter((input) => input.checked).map((input) => input.value);
-    const button = el;
-    button.disabled = true;
-    try {
-      await api.post('/users/accreditations', { id, accreditations });
-    } catch (error) {
-      button.disabled = false;
-      throw error;
-    }
-    sheets.done(el.closest('.accreditation-editor'));
-    await renderAccess();
-    toast('Accréditations mises à jour.', 'ok');
-  },
 };
